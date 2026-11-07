@@ -1,0 +1,26 @@
+{
+  "$schema": "../../node_modules/@companion-module/base/assets/manifest.schema.json",
+  "type": "connection",
+  "id": "aux-outputs-for-obs",
+  "name": "OBS Aux Matrix",
+  "shortname": "Aux Matrix",
+  "description": "Control OBS Aux Matrix monitor outputs over obs-websocket",
+  "version": "1.0.0",
+  "license": "MIT",
+  "repository": "git+https://github.com/lucajoebar/companion-module-aux-outputs.git",
+  "bugs": "https://github.com/lucajoebar/companion-module-aux-outputs/issues",
+  "maintainers": [
+    {
+      "name": "lucajoebar"
+    }
+  ],
+  "runtime": {
+    "type": "nodejs-ipc",
+    "api": "nodejs-ipc",
+    "apiVersion": "0.0.0",
+    "entrypoint": "../src/main.js"
+  },
+  "manufacturer": "OBS Aux Matrix",
+  "products": ["OBS Aux Matrix"],
+  "keywords": ["obs", "aux", "matrix", "video", "monitor"]
+}
