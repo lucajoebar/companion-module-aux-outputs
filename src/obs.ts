@@ -1,15 +1,31 @@
-import OBSWebSocket from 'obs-websocket-js'
+import OBSWebSocket, { EventSubscription } from 'obs-websocket-js'
 import { createModuleLogger } from '@companion-module/base'
 import { VENDOR_NAME, parseState, type AuxState } from './types.js'
 
 const logger = createModuleLogger('ObsLink')
 
-export type LinkStatus = 'connecting' | 'connected' | 'disconnected' | 'plugin_missing' | 'auth_failed' | 'error'
+export type LinkStatus =
+	| 'connecting'
+	| 'connected'
+	| 'disconnected'
+	| 'plugin_missing'
+	| 'plugin_outdated'
+	| 'auth_failed'
+	| 'error'
+
+export interface PluginInfo {
+	pluginVersion: string
+	apiVersion: number
+}
 
 export interface ObsLinkEvents {
 	onStatus: (status: LinkStatus, message?: string) => void
 	onState: (state: AuxState) => void
+	onPluginInfo?: (info: PluginInfo) => void
 }
+
+/** Version of the plugin's remote API this module understands (see GetInfo in the plugin) */
+export const SUPPORTED_API_VERSION = 1
 
 const RECONNECT_MS = 5000
 const RESYNC_MS = 10000
@@ -18,9 +34,30 @@ const RESOURCE_NOT_FOUND_CODE = 600
 
 type RequestData = Record<string, string | number | boolean>
 
+interface ObsError {
+	code?: number
+	message?: string
+}
+
+/**
+ * Why a vendor request failed with "resource not found".
+ * obs-websocket answers code 600 both when no plugin registered the vendor name and when the
+ * plugin is there but does not know the request; only the message tells them apart.
+ */
+function notFoundKind(e: ObsError): 'vendor' | 'request' | null {
+	if (e.code !== RESOURCE_NOT_FOUND_CODE) return null
+	return /request/i.test(e.message ?? '') ? 'request' : 'vendor'
+}
+
+const MSG_PLUGIN_MISSING =
+	'OBS answered, but the Aux Outputs plugin is not registered in obs-websocket. Install or update the plugin (0.7.0 or later) and restart OBS; the OBS log should contain "controllo remoto attivo".'
+const MSG_PLUGIN_OUTDATED =
+	'The Aux Outputs plugin in OBS is too old for this module. Update the plugin to 0.7.0 or later and restart OBS.'
+
 /**
  * Connection to OBS (obs-websocket 5) and to the vendor API of the Aux Outputs plugin.
- * Reconnects by itself, and re-reads the full state now and then in case an event was missed.
+ * Reconnects by itself, checks that the plugin is present and compatible, follows its state
+ * events, and re-reads the full state now and then in case an event was missed.
  */
 export class ObsLink {
 	private obs: OBSWebSocket | null = null
@@ -64,14 +101,7 @@ export class ObsLink {
 	async request(requestType: string, data: RequestData = {}): Promise<Record<string, unknown>> {
 		const obs = this.obs
 		if (!obs || !this.connected) throw new Error('Not connected to OBS')
-		const res = await obs.call('CallVendorRequest', {
-			vendorName: VENDOR_NAME,
-			requestType,
-			requestData: data,
-		})
-		const body = (res.responseData ?? {}) as Record<string, unknown>
-		if (body.success === false) throw new Error(String(body.error ?? 'Request failed'))
-		return body
+		return this.call(obs, requestType, data)
 	}
 
 	/** Reads the full state of all outputs */
@@ -82,6 +112,17 @@ export class ObsLink {
 	}
 
 	// ---------------------------------------------------------------------------------------
+
+	private async call(obs: OBSWebSocket, requestType: string, data: RequestData): Promise<Record<string, unknown>> {
+		const res = await obs.call('CallVendorRequest', {
+			vendorName: VENDOR_NAME,
+			requestType,
+			requestData: data,
+		})
+		const body = (res.responseData ?? {}) as Record<string, unknown>
+		if (body.success === false) throw new Error(String(body.error ?? 'Request failed'))
+		return body
+	}
 
 	private clearTimers(): void {
 		if (this.timer) clearTimeout(this.timer)
@@ -111,6 +152,15 @@ export class ObsLink {
 		}
 	}
 
+	/** Gives up on this attempt, reports why, and tries again later */
+	private fail(obs: OBSWebSocket, status: LinkStatus, message: string): void {
+		if (this.obs !== obs) return
+		this.dropConnection()
+		logger.warn(message)
+		this.events.onStatus(status, message)
+		this.schedule(RECONNECT_MS)
+	}
+
 	private async connectOnce(): Promise<void> {
 		if (!this.running) return
 		this.events.onStatus('connecting')
@@ -131,37 +181,63 @@ export class ObsLink {
 			if (state) this.events.onState(state)
 		})
 
+		// 1) WebSocket connection. Only vendor events are needed: the rest of OBS's events are not sent.
 		try {
-			await obs.connect(`ws://${this.host}:${this.port}`, this.password || undefined, { rpcVersion: 1 })
+			await obs.connect(`ws://${this.host}:${this.port}`, this.password || undefined, {
+				rpcVersion: 1,
+				eventSubscriptions: EventSubscription.Vendors,
+			})
 		} catch (e) {
-			if (this.obs !== obs) return
-			const err = e as { code?: number; message?: string }
-			this.dropConnection()
-			if (err.code === AUTH_FAILED_CODE) {
-				this.events.onStatus('auth_failed', 'Wrong WebSocket password')
-			} else {
-				this.events.onStatus('error', err.message ?? 'Cannot connect to OBS')
-			}
-			this.schedule(RECONNECT_MS)
+			const err = e as ObsError
+			if (err.code === AUTH_FAILED_CODE) this.fail(obs, 'auth_failed', 'Wrong OBS WebSocket password')
+			else
+				this.fail(
+					obs,
+					'error',
+					`Cannot reach OBS at ${this.host}:${this.port} (${err.message || 'no answer'}). Is OBS running with the WebSocket server enabled?`,
+				)
 			return
 		}
 		if (this.obs !== obs) return
 
+		// 2) Is the plugin there, and does it speak the same API?
+		let info: PluginInfo
+		try {
+			const body = await this.call(obs, 'GetInfo', {})
+			info = {
+				pluginVersion: typeof body.pluginVersion === 'string' ? body.pluginVersion : '?',
+				apiVersion: Number(body.apiVersion) || 0,
+			}
+		} catch (e) {
+			const kind = notFoundKind(e as ObsError)
+			if (kind === 'vendor') this.fail(obs, 'plugin_missing', MSG_PLUGIN_MISSING)
+			else if (kind === 'request') this.fail(obs, 'plugin_outdated', MSG_PLUGIN_OUTDATED)
+			else this.fail(obs, 'error', `Cannot query the Aux Outputs plugin: ${(e as ObsError).message ?? String(e)}`)
+			return
+		}
+		if (this.obs !== obs) return
+		if (info.apiVersion !== SUPPORTED_API_VERSION) {
+			const newer = info.apiVersion > SUPPORTED_API_VERSION
+			this.fail(
+				obs,
+				'plugin_outdated',
+				`Aux Outputs plugin ${info.pluginVersion} uses remote API ${info.apiVersion}, this module supports API ${SUPPORTED_API_VERSION}. ` +
+					(newer ? 'Update this Companion module.' : 'Update the plugin in OBS.'),
+			)
+			return
+		}
+		logger.info(`Aux Outputs plugin ${info.pluginVersion} found (API ${info.apiVersion})`)
+		this.events.onPluginInfo?.(info)
+
+		// 3) Full state
 		this.connected = true
 		try {
 			await this.refresh()
 		} catch (e) {
-			if (this.obs !== obs) return
-			const err = e as { code?: number; message?: string }
-			this.dropConnection()
-			if (err.code === RESOURCE_NOT_FOUND_CODE) {
-				this.events.onStatus('plugin_missing', 'The Aux Outputs plugin was not found in OBS (installed and loaded?)')
-			} else {
-				this.events.onStatus('error', err.message ?? 'Request failed')
-			}
-			this.schedule(RECONNECT_MS)
+			this.fail(obs, 'error', `Cannot read the outputs from the plugin: ${(e as ObsError).message ?? String(e)}`)
 			return
 		}
+		if (this.obs !== obs) return
 
 		this.events.onStatus('connected')
 		this.resyncTimer = setInterval(() => {

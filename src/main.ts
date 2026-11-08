@@ -24,6 +24,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 	config!: ModuleConfig // Set in init()
 	state: AuxState = emptyState()
 	connected = false
+	pluginVersion = ''
 	link!: ObsLink
 
 	private definitionsSignature = ''
@@ -40,6 +41,9 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		this.link = new ObsLink({
 			onStatus: (status, message) => this.handleLinkStatus(status, message),
 			onState: (state) => this.applyState(state),
+			onPluginInfo: (info) => {
+				this.pluginVersion = info.pluginVersion
+			},
 		})
 
 		this.rebuildDefinitions()
@@ -111,6 +115,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 				this.updateStatus(InstanceStatus.AuthenticationFailure, message)
 				break
 			case 'plugin_missing':
+			case 'plugin_outdated':
 				this.updateStatus(InstanceStatus.ConnectionFailure, message)
 				break
 			case 'disconnected':

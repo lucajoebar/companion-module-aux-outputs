@@ -6,7 +6,7 @@ A [Bitfocus Companion](https://bitfocus.com/companion) connection module for the
 
 It talks to OBS through obs-websocket (built into OBS Studio 28 and later) using the plugin's `obs-aux-outputs` vendor API, and offers actions, feedbacks, variables and presets. See [companion/HELP.md](companion/HELP.md) for the full list.
 
-- Requires Companion 5.1 or later (built with module API 2.1) and the OBS Aux Outputs plugin with remote control support.
+- Requires Companion 5.1 or later (built with module API 2.2) and the OBS Aux Outputs plugin 0.7.0 or later (the first version with remote control).
 - Reconnects by itself, keeps the state in sync through the plugin's `AuxStateChanged` event, and re-reads it every 10 seconds as a safety net.
 
 ## Install

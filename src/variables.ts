@@ -14,6 +14,7 @@ export function UpdateVariableDefinitions(self: ModuleInstance): void {
 	const defs: Record<string, { name: string }> = {
 		connected: { name: 'Connected to OBS (1 or 0)' },
 		aux_count: { name: 'Number of outputs' },
+		plugin_version: { name: 'Version of the Aux Outputs plugin in OBS' },
 	}
 	for (let i = 1; i <= variableCount(self.state); i++) {
 		defs[`aux${i}_name`] = { name: `AUX ${i}: name` }
@@ -33,6 +34,7 @@ export function UpdateVariableValues(self: ModuleInstance): void {
 	const values: VariablesSchema = {
 		connected: self.connected ? 1 : 0,
 		aux_count: state.auxes.length,
+		plugin_version: self.pluginVersion,
 	}
 	for (let i = 1; i <= variableCount(state); i++) {
 		const a = state.auxes.find((x) => x.aux === i)
