@@ -1,28 +1,26 @@
 {
   "name": "companion-module-aux-outputs",
-  "version": "1.0.0",
-  "description": "Bitfocus Companion module for the OBS Aux Matrix plugin",
-  "main": "src/main.js",
+  "version": "0.1.0",
+  "main": "dist/main.js",
   "type": "module",
   "scripts": {
-    "format": "prettier -w .",
-    "package": "companion-module-build"
+    "build": "rimraf dist && tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "test": "npm run build && node test/mock-test.mjs",
+    "package": "npm run build && companion-module-build"
   },
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/lucajoebar/companion-module-aux-outputs.git"
-  },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "dependencies": {
-    "@companion-module/base": "^2.1.3",
-    "obs-websocket-js": "^5.0.8"
+    "@companion-module/base": "~2.1.3",
+    "obs-websocket-js": "^5.0.6"
   },
   "devDependencies": {
     "@companion-module/tools": "^3.1.1",
-    "prettier": "^3.9.9"
-  },
-  "packageManager": "yarn@4.18.1"
+    "@types/node": "^22.10.0",
+    "rimraf": "^6.0.1",
+    "typescript": "~5.9.3"
+  }
 }

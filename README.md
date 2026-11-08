@@ -1,21 +1,41 @@
-# OBS Aux Matrix Companion module
+# companion-module-aux-outputs
 
-Control the [OBS Aux Outputs plugin](https://github.com/lucajoebar/aux-outputs-for-obs) from Bitfocus Companion over OBS WebSocket 5.
+🇬🇧 English · 🇮🇹 [Italiano](README.it.md)
 
-## Requirements
+A [Bitfocus Companion](https://bitfocus.com/companion) connection module for the **OBS Aux Outputs** plugin: one independent aux video output per connected monitor, controlled from Stream Deck or any Companion surface.
 
-- OBS Studio 30 or later
-- OBS WebSocket 5 enabled (included with modern OBS)
-- A build of OBS Aux Outputs with its Companion vendor API enabled
+It talks to OBS through obs-websocket (built into OBS Studio 28 and later) using the plugin's `obs-aux-outputs` vendor API, and offers actions, feedbacks, variables and presets. See [companion/HELP.md](companion/HELP.md) for the full list.
 
-Configure the OBS WebSocket host, port (default `4455`) and password in the module connection settings. The plugin API uses the vendor `obs-aux-outputs`; it is not the standard OBS WebSocket API alone.
+- Requires Companion 5.1 or later (built with module API 2.1) and the OBS Aux Outputs plugin with remote control support.
+- Reconnects by itself, keeps the state in sync through the plugin's `AuxStateChanged` event, and re-reads it every 10 seconds as a safety net.
 
-## Actions
+## Install
 
-- Set an AUX output source (Black, Program, Preview, scene, or video source)
-- Set scale mode (Fit, Fill, Stretch, 1:1 Center)
-- Set output state (On air, Off, Toggle)
+1. Get `obs-aux-outputs-<version>.tgz` (do not extract it).
+2. In Companion: *Modules > Import module package* and select the file.
+3. Add a connection of this module and enter the OBS address, port and password.
 
-## Feedbacks and variables
+## Build from source
 
-The module provides on-air/off-air feedbacks and variables for output count, name, source, and state. Output state/source lists refresh once per second.
+```
+npm install
+npm run package      # builds and creates obs-aux-outputs-<version>.tgz
+npm test             # builds and runs the tests against a mock OBS WebSocket server
+```
+
+Node.js 22 or later is required. `npm run dev` recompiles on change.
+
+## Layout
+
+- `src/main.ts`: the module, state handling, status
+- `src/obs.ts`: connection to OBS, vendor requests, events, reconnection
+- `src/types.ts`: state parsing and helpers shared by the rest
+- `src/actions.ts`, `src/feedbacks.ts`, `src/variables.ts`, `src/presets.ts`: what the module offers
+- `test/mock-test.mjs`: tests against a mock OBS that behaves like the plugin
+- `companion/`: manifest and help shown inside Companion
+
+Before publishing, edit `companion/manifest.json` (maintainer name and email, repository and bugs URLs).
+
+## License
+
+MIT

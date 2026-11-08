@@ -1,0 +1,49 @@
+import type ModuleInstance from './main.js'
+import { DEFAULT_AUX_COUNT, auxCount, sourceLabel, stateText, type AuxState } from './types.js'
+
+export type VariablesSchema = {
+	[variableId: string]: string | number | undefined
+}
+
+/** Variables are defined for at least this many outputs, so buttons can be prepared before connecting */
+function variableCount(state: AuxState): number {
+	return Math.max(auxCount(state), DEFAULT_AUX_COUNT)
+}
+
+export function UpdateVariableDefinitions(self: ModuleInstance): void {
+	const defs: Record<string, { name: string }> = {
+		connected: { name: 'Connected to OBS (1 or 0)' },
+		aux_count: { name: 'Number of outputs' },
+	}
+	for (let i = 1; i <= variableCount(self.state); i++) {
+		defs[`aux${i}_name`] = { name: `AUX ${i}: name` }
+		defs[`aux${i}_state`] = { name: `AUX ${i}: state (ON AIR, OFF or WAITING)` }
+		defs[`aux${i}_source`] = { name: `AUX ${i}: source name (@program, @preview or empty for black)` }
+		defs[`aux${i}_source_label`] = { name: `AUX ${i}: source, readable (Black, Program, Preview or the name)` }
+		defs[`aux${i}_kind`] = { name: `AUX ${i}: kind of source (black, program, preview, scene or source)` }
+		defs[`aux${i}_scale`] = { name: `AUX ${i}: scale mode` }
+		defs[`aux${i}_monitor`] = { name: `AUX ${i}: monitor name` }
+		defs[`aux${i}_resolution`] = { name: `AUX ${i}: monitor resolution` }
+	}
+	self.setVariableDefinitions(defs)
+}
+
+export function UpdateVariableValues(self: ModuleInstance): void {
+	const state = self.state
+	const values: VariablesSchema = {
+		connected: self.connected ? 1 : 0,
+		aux_count: state.auxes.length,
+	}
+	for (let i = 1; i <= variableCount(state); i++) {
+		const a = state.auxes.find((x) => x.aux === i)
+		values[`aux${i}_name`] = a ? a.name : `AUX ${i}`
+		values[`aux${i}_state`] = a ? stateText(a) : ''
+		values[`aux${i}_source`] = a ? a.source : ''
+		values[`aux${i}_source_label`] = a ? sourceLabel(a) : ''
+		values[`aux${i}_kind`] = a ? a.sourceKind : ''
+		values[`aux${i}_scale`] = a ? a.scale : ''
+		values[`aux${i}_monitor`] = a ? a.monitor : ''
+		values[`aux${i}_resolution`] = a ? a.resolution : ''
+	}
+	self.setVariableValues(values)
+}

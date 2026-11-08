@@ -1,26 +1,28 @@
 {
-  "$schema": "../../node_modules/@companion-module/base/assets/manifest.schema.json",
-  "type": "connection",
-  "id": "aux-outputs-for-obs",
-  "name": "OBS Aux Matrix",
-  "shortname": "Aux Matrix",
-  "description": "Control OBS Aux Matrix monitor outputs over obs-websocket",
-  "version": "1.0.0",
-  "license": "MIT",
-  "repository": "git+https://github.com/lucajoebar/companion-module-aux-outputs.git",
-  "bugs": "https://github.com/lucajoebar/companion-module-aux-outputs/issues",
-  "maintainers": [
-    {
-      "name": "lucajoebar"
-    }
-  ],
-  "runtime": {
-    "type": "nodejs-ipc",
-    "api": "nodejs-ipc",
-    "apiVersion": "0.0.0",
-    "entrypoint": "../src/main.js"
-  },
-  "manufacturer": "OBS Aux Matrix",
-  "products": ["OBS Aux Matrix"],
-  "keywords": ["obs", "aux", "matrix", "video", "monitor"]
+	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
+	"type": "connection",
+	"id": "obs-aux-outputs",
+	"name": "obs-aux-outputs",
+	"shortname": "aux-outputs",
+	"description": "Control the OBS Aux Outputs plugin: independent aux video outputs, one per monitor",
+	"version": "0.1.0",
+	"license": "MIT",
+	"repository": "git+https://github.com/lucajoebar/companion-module-aux-outputs.git",
+	"bugs": "https://github.com/lucajoebar/companion-module-aux-outputs/issues",
+	"maintainers": [
+		{
+			"name": "Luca",
+			"email": "me@example.com"
+		}
+	],
+	"runtime": {
+		"type": "node22",
+		"api": "nodejs-ipc",
+		"apiVersion": "0.0.0",
+		"entrypoint": "../dist/main.js"
+	},
+	"legacyIds": [],
+	"manufacturer": "OBS Aux Outputs",
+	"products": ["OBS Aux Outputs"],
+	"keywords": ["OBS", "video", "projector", "aux", "output", "switcher"]
 }
