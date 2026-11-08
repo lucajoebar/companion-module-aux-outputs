@@ -1,0 +1,45 @@
+name: Build Companion module package
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'companion/**'
+      - 'test/**'
+      - 'package.json'
+      - 'tsconfig*.json'
+      - '.github/workflows/package.yml'
+
+jobs:
+  package:
+    name: Build and test package
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22.20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build Companion package
+        run: npm run package
+
+      - name: Upload .tgz artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: obs-aux-outputs-companion-module
+          path: '*.tgz'
+          if-no-files-found: error
+          retention-days: 30
