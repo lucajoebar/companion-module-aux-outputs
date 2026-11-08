@@ -2,6 +2,11 @@ name: Build Companion module package
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Pubblica una release stabile v<versione di package.json> con il .tgz"
+        type: boolean
+        default: false
   push:
     branches: [main]
     tags: ['v*']
@@ -51,16 +56,17 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # Solo per i tag v*: release stabile con il .tgz allegato (gli allegati si scaricano senza zip)
+      # Tag v* oppure lancio manuale con "release": release stabile con il .tgz allegato
+      # (gli allegati delle release si scaricano senza zip)
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           VER=$(node -p "require('./package.json').version")
           MANIFEST_VER=$(node -p "require('./companion/manifest.json').version")
-          TAG="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then TAG="$GITHUB_REF_NAME"; else TAG="v$VER"; fi
           if [ "${TAG#v}" != "$VER" ] || [ "$MANIFEST_VER" != "$VER" ]; then
             echo "Il tag $TAG non corrisponde a package.json ($VER) e companion/manifest.json ($MANIFEST_VER)"
             exit 1
