@@ -7,6 +7,10 @@ on:
         description: "Pubblica una release stabile v<versione di package.json> con il .tgz"
         type: boolean
         default: false
+      notes:
+        description: "Note di rilascio (facoltative)"
+        type: string
+        default: ""
   push:
     branches: [main]
     tags: ['v*']
@@ -63,6 +67,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          CUSTOM_NOTES: ${{ inputs.notes }}
         run: |
           VER=$(node -p "require('./package.json').version")
           MANIFEST_VER=$(node -p "require('./companion/manifest.json').version")
@@ -73,7 +78,7 @@ jobs:
           fi
           FILE="obs-aux-outputs-$VER.tgz"
           test -f "$FILE"
-          NOTES="Modulo Companion $VER per OBS Aux Outputs. Scarica $FILE e importalo in Companion da Modules > Import module package, senza scompattarlo."
+          NOTES="${CUSTOM_NOTES:-Modulo Companion $VER per il plugin Aux Outputs for OBS. Scarica $FILE e importalo in Companion da Modules > Import module package, senza scompattarlo.}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$FILE" --clobber
           else
