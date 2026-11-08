@@ -14,7 +14,7 @@ Parla con OBS tramite obs-websocket (integrato in OBS Studio) usando l'API vendo
 Prima serve OBS Studio 33.0 o successivo con il server WebSocket attivo (*Strumenti > Impostazioni del server WebSocket*) e il plugin Aux Outputs for OBS 0.7.0 o successivo. Snapshot, identificazione e blocco richiedono il plugin 0.8.0: con un plugin più vecchio quelle azioni vengono saltate con un messaggio nel log, il resto funziona.
 
 ## Come si usa
-- **Azioni:** imposta la sorgente di un'uscita (scena, fonte, Program, Preview o nero), accendi, spegni o inverti un'uscita, cambia la modalità di scala, spegni tutto, mostra la schermata di identificazione e test, blocca un'uscita, salva, richiama ed elimina snapshot.
+- **Azioni:** imposta la sorgente di un'uscita (scena, fonte, Program, Preview o nero), accendi, spegni o inverti un'uscita, cambia la modalità di scala, spegni tutto, mostra la schermata di identificazione e test, blocca un'uscita, salva, richiama, rinomina ed elimina snapshot.
 - **Uscita:** in ogni azione scegli un'uscita dall'elenco, oppure scrivi il suo numero (`1`), `all` per tutte, o l'id del monitor. Il campo accetta anche variabili ed espressioni.
 - **Feedback:** pulsante rosso quando l'uscita è in onda, blu quando mostra una certa sorgente, giallo quando aspetta il ritorno del suo monitor o mostra il test, arancione quando è bloccata, verde quando le uscite corrispondono a uno snapshot.
 - **Variabili:** nome, stato, sorgente, scala, monitor, risoluzione, test e blocco di ogni uscita, più nomi e stato degli snapshot, utili per scrivere il testo dei pulsanti.

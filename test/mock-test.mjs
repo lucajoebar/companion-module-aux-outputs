@@ -44,7 +44,7 @@ function stateFor(m) {
 //  'api2'      plugin con un'API remota piu nuova di quella supportata dal modulo
 let mode = 'ok'
 const BASE_REQ = ['GetInfo', 'GetState', 'SetSource', 'SetOnAir', 'SetScaleMode', 'AllOff']
-const REQUESTS = { ok: [...BASE_REQ, 'SetIdentify', 'SetLock', 'SaveSnapshot', 'RecallSnapshot', 'DeleteSnapshot'],
+const REQUESTS = { ok: [...BASE_REQ, 'SetIdentify', 'SetLock', 'SaveSnapshot', 'RecallSnapshot', 'DeleteSnapshot', 'RenameSnapshot'],
   v07: BASE_REQ, oldplugin: ['GetAuxOutputs', 'SetAuxOutputSource', 'SetAuxOutputScale', 'SetAuxOutputState'] }
 const identifiedSubs = []
 const wss = new WebSocketServer({ port: 4466, handleProtocols: (p) => (p.has('obswebsocket.msgpack') ? 'obswebsocket.msgpack' : false) })
@@ -117,6 +117,15 @@ wss.on('connection', (ws) => {
     if (rt === 'DeleteSnapshot') {
       if (!savedSnapshots.delete(rd.name)) return inner({ success: false, error: 'Snapshot not found: ' + rd.name })
       if (plugin.lastSnapshot === rd.name) plugin.lastSnapshot = ''
+      return done()
+    }
+    if (rt === 'RenameSnapshot') {
+      if (!savedSnapshots.has(rd.name)) return inner({ success: false, error: 'Snapshot not found: ' + rd.name })
+      if (!rd.newName) return inner({ success: false, error: 'Missing new snapshot name' })
+      if (rd.newName !== rd.name && savedSnapshots.has(rd.newName)) return inner({ success: false, error: 'Snapshot name already in use: ' + rd.newName })
+      const entries = [...savedSnapshots].map(([k, v]) => [k === rd.name ? rd.newName : k, v])
+      savedSnapshots.clear(); for (const [k, v] of entries) savedSnapshots.set(k, v)
+      if (plugin.lastSnapshot === rd.name) plugin.lastSnapshot = rd.newName
       return done()
     }
     inner({ success: false, error: 'unknown request' })
@@ -207,7 +216,15 @@ ok(latest.snapshots[0].active === false, 'cambiando un\'uscita lo snapshot non e
 await link.request('RecallSnapshot', { name: 'Apertura' })
 await sleep(200)
 ok(latest.snapshots[0].active === true && latest.auxes[0].source === 'Scena 2', 'RecallSnapshot ripristina le uscite')
-await link.request('DeleteSnapshot', { name: 'Apertura' })
+await link.request('SaveSnapshot', { name: 'Finale' })
+await link.request('RenameSnapshot', { name: 'Apertura', newName: 'Atto 1' })
+await sleep(200)
+ok(latest.snapshots[0].name === 'Atto 1' && latest.snapshots[1].name === 'Finale', 'RenameSnapshot rinomina e mantiene la posizione')
+err = null
+try { await link.request('RenameSnapshot', { name: 'Atto 1', newName: 'Finale' }) } catch (e) { err = e }
+ok(err && /already in use/.test(err.message), 'RenameSnapshot rifiuta un nome gia usato')
+await link.request('DeleteSnapshot', { name: 'Finale' })
+await link.request('DeleteSnapshot', { name: 'Atto 1' })
 await sleep(200)
 ok(latest.snapshots.length === 0 && latest.lastSnapshot === '', 'DeleteSnapshot elimina')
 

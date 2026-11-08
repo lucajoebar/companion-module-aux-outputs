@@ -40,6 +40,7 @@ The field accepts variables and expressions, so a single button design can be re
 | Recall snapshot | Restores a saved state of all outputs; locked outputs are skipped |
 | Save snapshot | Saves the current state of all outputs under a name (replaces one with the same name) |
 | Delete snapshot | Deletes a snapshot |
+| Rename snapshot | Gives a snapshot a new name; it keeps its place in the list |
 | Refresh state from OBS | Reads the state again (done automatically every few seconds and on every change) |
 
 ## Feedbacks

@@ -14,6 +14,7 @@ export type ActionsSchema = {
 	snapshot_recall: { options: { snapshot: string } }
 	snapshot_save: { options: { name: string } }
 	snapshot_delete: { options: { snapshot: string } }
+	snapshot_rename: { options: { snapshot: string; name: string } }
 	refresh_state: { options: Record<string, never> }
 }
 
@@ -179,6 +180,25 @@ export function UpdateActions(self: ModuleInstance): void {
 			callback: async (event) => {
 				if (!self.supports('snapshots', 'Delete snapshot')) return
 				await self.sendRaw('DeleteSnapshot', { name: event.options.snapshot })
+			},
+		},
+		snapshot_rename: {
+			name: 'Rename snapshot',
+			description: 'Give a snapshot a new name. It keeps its place in the list, so buttons that recall it by position keep working.',
+			options: [
+				snapshotField(state),
+				{
+					id: 'name',
+					type: 'textinput',
+					label: 'New name',
+					default: '',
+					minLength: 1,
+					useVariables: true,
+				},
+			],
+			callback: async (event) => {
+				if (!self.supports('snapshots', 'Rename snapshot')) return
+				await self.sendRaw('RenameSnapshot', { name: event.options.snapshot, newName: event.options.name })
 			},
 		},
 		refresh_state: {
