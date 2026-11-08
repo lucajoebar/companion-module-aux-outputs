@@ -10,11 +10,22 @@ function variableCount(state: AuxState): number {
 	return Math.max(auxCount(state), DEFAULT_AUX_COUNT)
 }
 
+/** Snapshot name variables are defined for at least this many positions */
+const SNAPSHOT_SLOTS = 10
+
+function snapshotCount(state: AuxState): number {
+	return Math.max(state.snapshots.length, SNAPSHOT_SLOTS)
+}
+
 export function UpdateVariableDefinitions(self: ModuleInstance): void {
 	const defs: Record<string, { name: string }> = {
 		connected: { name: 'Connected to OBS (1 or 0)' },
 		aux_count: { name: 'Number of outputs' },
 		plugin_version: { name: 'Version of the Aux Outputs plugin in OBS' },
+		plugin_features: { name: 'Functions offered by the plugin, comma separated' },
+		snapshot_count: { name: 'Number of saved snapshots' },
+		snapshot_last: { name: 'Snapshot recalled or saved last' },
+		snapshot_active: { name: 'Snapshot(s) matching the current state of the outputs' },
 	}
 	for (let i = 1; i <= variableCount(self.state); i++) {
 		defs[`aux${i}_name`] = { name: `AUX ${i}: name` }
@@ -25,6 +36,11 @@ export function UpdateVariableDefinitions(self: ModuleInstance): void {
 		defs[`aux${i}_scale`] = { name: `AUX ${i}: scale mode` }
 		defs[`aux${i}_monitor`] = { name: `AUX ${i}: monitor name` }
 		defs[`aux${i}_resolution`] = { name: `AUX ${i}: monitor resolution` }
+		defs[`aux${i}_identify`] = { name: `AUX ${i}: identify screen shown (1 or 0)` }
+		defs[`aux${i}_locked`] = { name: `AUX ${i}: locked (1 or 0)` }
+	}
+	for (let i = 1; i <= snapshotCount(self.state); i++) {
+		defs[`snapshot${i}_name`] = { name: `Snapshot ${i}: name` }
 	}
 	self.setVariableDefinitions(defs)
 }
@@ -35,6 +51,13 @@ export function UpdateVariableValues(self: ModuleInstance): void {
 		connected: self.connected ? 1 : 0,
 		aux_count: state.auxes.length,
 		plugin_version: self.pluginVersion,
+		plugin_features: [...self.features].join(', '),
+		snapshot_count: state.snapshots.length,
+		snapshot_last: state.lastSnapshot,
+		snapshot_active: state.snapshots
+			.filter((s) => s.active)
+			.map((s) => s.name)
+			.join(', '),
 	}
 	for (let i = 1; i <= variableCount(state); i++) {
 		const a = state.auxes.find((x) => x.aux === i)
@@ -46,6 +69,11 @@ export function UpdateVariableValues(self: ModuleInstance): void {
 		values[`aux${i}_scale`] = a ? a.scale : ''
 		values[`aux${i}_monitor`] = a ? a.monitor : ''
 		values[`aux${i}_resolution`] = a ? a.resolution : ''
+		values[`aux${i}_identify`] = a?.identify ? 1 : 0
+		values[`aux${i}_locked`] = a?.locked ? 1 : 0
+	}
+	for (let i = 1; i <= snapshotCount(state); i++) {
+		values[`snapshot${i}_name`] = state.snapshots[i - 1]?.name ?? ''
 	}
 	self.setVariableValues(values)
 }

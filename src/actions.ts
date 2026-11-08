@@ -1,12 +1,19 @@
 import type { CompanionInputFieldDropdown } from '@companion-module/base'
 import type ModuleInstance from './main.js'
-import { SCALE_CHOICES, auxChoices, sourceChoices, type AuxState, type ScaleMode } from './types.js'
+import { SCALE_CHOICES, auxChoices, snapshotChoices, sourceChoices, type AuxState, type ScaleMode } from './types.js'
+
+type Mode = 'on' | 'off' | 'toggle'
 
 export type ActionsSchema = {
 	set_source: { options: { aux: string; source: string } }
-	on_air: { options: { aux: string; mode: 'on' | 'off' | 'toggle' } }
+	on_air: { options: { aux: string; mode: Mode } }
 	scale_mode: { options: { aux: string; mode: ScaleMode } }
 	all_off: { options: Record<string, never> }
+	identify: { options: { aux: string; mode: Mode } }
+	lock: { options: { aux: string; mode: Mode } }
+	snapshot_recall: { options: { snapshot: string } }
+	snapshot_save: { options: { name: string } }
+	snapshot_delete: { options: { snapshot: string } }
 	refresh_state: { options: Record<string, never> }
 }
 
@@ -41,6 +48,36 @@ export function sourceField(state: AuxState): CompanionInputFieldDropdown<'sourc
 	}
 }
 
+export function snapshotField(state: AuxState): CompanionInputFieldDropdown<'snapshot'> {
+	const choices = snapshotChoices(state)
+	return {
+		id: 'snapshot',
+		type: 'dropdown',
+		label: 'Snapshot',
+		choices,
+		default: choices[0]?.id ?? '',
+		allowCustom: true,
+		minChoicesForSearch: 8,
+		description: 'A snapshot saved in OBS (pick it, or type its exact name).',
+		expressionDescription: 'The exact name of a snapshot saved in OBS',
+	}
+}
+
+function modeField(onLabel: string, offLabel: string): CompanionInputFieldDropdown<'mode', Mode> {
+	return {
+		id: 'mode',
+		type: 'dropdown',
+		label: 'Action',
+		choices: [
+			{ id: 'toggle', label: 'Toggle' },
+			{ id: 'on', label: onLabel },
+			{ id: 'off', label: offLabel },
+		],
+		default: 'toggle',
+		disableAutoExpression: true,
+	}
+}
+
 export function UpdateActions(self: ModuleInstance): void {
 	const state = self.state
 	self.setActionDefinitions({
@@ -54,25 +91,11 @@ export function UpdateActions(self: ModuleInstance): void {
 		},
 		on_air: {
 			name: 'Output on air',
-			description: 'Turn an aux output on or off, or toggle it.',
-			options: [
-				auxField(state, true),
-				{
-					id: 'mode',
-					type: 'dropdown',
-					label: 'Action',
-					choices: [
-						{ id: 'toggle', label: 'Toggle' },
-						{ id: 'on', label: 'On air' },
-						{ id: 'off', label: 'Off' },
-					],
-					default: 'toggle',
-					disableAutoExpression: true,
-				},
-			],
+			description:
+				'Turn an aux output on or off, or toggle it. With "All outputs", toggle turns all off if any is on, otherwise all on.',
+			options: [auxField(state, true), modeField('On air', 'Off')],
 			callback: async (event) => {
-				const mode = event.options.mode
-				await self.sendToAux(event.options.aux, 'SetOnAir', mode === 'toggle' ? {} : { onAir: mode === 'on' })
+				await self.sendModeToAux(event.options.aux, 'SetOnAir', 'onAir', event.options.mode, 'onAir')
 			},
 		},
 		scale_mode: {
@@ -95,10 +118,67 @@ export function UpdateActions(self: ModuleInstance): void {
 		},
 		all_off: {
 			name: 'All outputs off',
-			description: 'Turn every aux output off.',
+			description: 'Turn every output that is not locked off, and remove the identify screens.',
 			options: [],
 			callback: async () => {
 				await self.sendRaw('AllOff', {})
+			},
+		},
+		identify: {
+			name: 'Identify / test screen',
+			description:
+				'Show the identify and test screen (number, name, monitor, grid, edges, color bars) on an output. An output that is off opens only for the test. Locked outputs are skipped.',
+			options: [auxField(state, true), modeField('Show', 'Hide')],
+			callback: async (event) => {
+				if (!self.supports('identify', 'Identify')) return
+				await self.sendModeToAux(event.options.aux, 'SetIdentify', 'on', event.options.mode, 'identify')
+			},
+		},
+		lock: {
+			name: 'Lock output',
+			description:
+				'A locked output ignores every command (Companion, panel, snapshots, hotkeys, all off) until it is unlocked.',
+			options: [auxField(state, true), modeField('Lock', 'Unlock')],
+			callback: async (event) => {
+				if (!self.supports('lock', 'Lock')) return
+				await self.sendModeToAux(event.options.aux, 'SetLock', 'locked', event.options.mode, 'locked')
+			},
+		},
+		snapshot_recall: {
+			name: 'Recall snapshot',
+			description:
+				'Restore a saved state of all outputs. Locked outputs are skipped; outputs whose monitor is unplugged get it when the monitor returns.',
+			options: [snapshotField(state)],
+			callback: async (event) => {
+				if (!self.supports('snapshots', 'Recall snapshot')) return
+				await self.sendRaw('RecallSnapshot', { name: event.options.snapshot })
+			},
+		},
+		snapshot_save: {
+			name: 'Save snapshot',
+			description: 'Save the current state of all outputs under this name (an existing snapshot with the same name is replaced).',
+			options: [
+				{
+					id: 'name',
+					type: 'textinput',
+					label: 'Snapshot name',
+					default: 'Snapshot 1',
+					minLength: 1,
+					useVariables: true,
+				},
+			],
+			callback: async (event) => {
+				if (!self.supports('snapshots', 'Save snapshot')) return
+				await self.sendRaw('SaveSnapshot', { name: event.options.name })
+			},
+		},
+		snapshot_delete: {
+			name: 'Delete snapshot',
+			description: 'Delete a saved snapshot.',
+			options: [snapshotField(state)],
+			callback: async (event) => {
+				if (!self.supports('snapshots', 'Delete snapshot')) return
+				await self.sendRaw('DeleteSnapshot', { name: event.options.snapshot })
 			},
 		},
 		refresh_state: {

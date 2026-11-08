@@ -1,6 +1,6 @@
 import OBSWebSocket, { EventSubscription } from 'obs-websocket-js'
 import { createModuleLogger } from '@companion-module/base'
-import { VENDOR_NAME, parseState, type AuxState } from './types.js'
+import { VENDOR_NAME, parseFeatures, parseState, type AuxState } from './types.js'
 
 const logger = createModuleLogger('ObsLink')
 
@@ -16,6 +16,8 @@ export type LinkStatus =
 export interface PluginInfo {
 	pluginVersion: string
 	apiVersion: number
+	/** Functions offered by the plugin (plugin 0.7.0 does not send them: base set) */
+	features: Set<string>
 }
 
 export interface ObsLinkEvents {
@@ -207,6 +209,7 @@ export class ObsLink {
 			info = {
 				pluginVersion: typeof body.pluginVersion === 'string' ? body.pluginVersion : '?',
 				apiVersion: Number(body.apiVersion) || 0,
+				features: parseFeatures(body.features),
 			}
 		} catch (e) {
 			const kind = notFoundKind(e as ObsError)
@@ -226,7 +229,9 @@ export class ObsLink {
 			)
 			return
 		}
-		logger.info(`Aux Outputs plugin ${info.pluginVersion} found (API ${info.apiVersion})`)
+		logger.info(
+			`Aux Outputs plugin ${info.pluginVersion} found (API ${info.apiVersion}, features: ${[...info.features].join(', ')})`,
+		)
 		this.events.onPluginInfo?.(info)
 
 		// 3) Full state

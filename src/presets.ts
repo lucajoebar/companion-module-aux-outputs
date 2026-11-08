@@ -12,11 +12,17 @@ const BLACK = 0x000000
 const RED = 0xff0000
 const BLUE = 0x0000ff
 const YELLOW = 0xffff00
+const ORANGE = 0xff8c00
+const GREEN = 0x00cc00
+const DARK_GREEN = 0x006600
+const PURPLE = 0xff00ff
 
 const AUX_EXPR = { isExpression: true as const, value: '$(local:aux)' }
 const SOURCE_EXPR = { isExpression: true as const, value: '$(local:source)' }
 const AUX_VAR = { variableType: 'simple' as const, variableName: 'aux', startupValue: 1 }
 const SOURCE_VAR = { variableType: 'simple' as const, variableName: 'source', startupValue: '' }
+const SNAPSHOT_EXPR = { isExpression: true as const, value: '$(local:snapshot)' }
+const SNAPSHOT_VAR = { variableType: 'simple' as const, variableName: 'snapshot', startupValue: '' }
 
 type Presets = CompanionPresetDefinitions<ModuleSchema>
 type Structure = CompanionPresetSection<ModuleSchema>[]
@@ -25,12 +31,8 @@ function auxValues(count: number): { name: string; value: number }[] {
 	return Array.from({ length: count }, (_, i) => ({ name: `AUX ${i + 1}`, value: i + 1 }))
 }
 
-export function BuildPresets(state: AuxState, label: string = MODULE_ID): { structure: Structure; presets: Presets } {
+export function BuildPresets(state: AuxState): { structure: Structure; presets: Presets } {
 	const count = auxCount(state)
-	const nameVar = v('aux$(local:aux)_name').replace(MODULE_ID, label)
-	const stateVar = v('aux$(local:aux)_state').replace(MODULE_ID, label)
-	void nameVar
-	void stateVar
 	const presets: Presets = {}
 
 	// ---- On air toggle -----------------------------------------------------------------------
@@ -108,6 +110,46 @@ export function BuildPresets(state: AuxState, label: string = MODULE_ID): { stru
 		}
 	}
 
+	// ---- Identify and lock -------------------------------------------------------------------
+	presets['aux_identify'] = {
+		type: 'simple',
+		name: 'Identify / test screen (toggle)',
+		style: { text: `${v('aux$(local:aux)_name')}\\nID`, size: '14', color: WHITE, bgcolor: BLACK },
+		steps: [{ down: [{ actionId: 'identify', options: { aux: AUX_EXPR, mode: 'toggle' } }], up: [] }],
+		feedbacks: [{ feedbackId: 'identify_on', options: { aux: AUX_EXPR }, style: { bgcolor: YELLOW, color: BLACK } }],
+		localVariables: [AUX_VAR],
+	}
+	presets['aux_lock'] = {
+		type: 'simple',
+		name: 'Lock output (toggle)',
+		style: { text: `${v('aux$(local:aux)_name')}\\nLOCK`, size: '14', color: WHITE, bgcolor: BLACK },
+		steps: [{ down: [{ actionId: 'lock', options: { aux: AUX_EXPR, mode: 'toggle' } }], up: [] }],
+		feedbacks: [{ feedbackId: 'locked', options: { aux: AUX_EXPR }, style: { bgcolor: ORANGE, color: BLACK } }],
+		localVariables: [AUX_VAR],
+	}
+
+	// ---- Snapshots -----------------------------------------------------------------------------
+	presets['snapshot_recall'] = {
+		type: 'simple',
+		name: 'Recall snapshot',
+		style: { text: '$(local:snapshot)', size: '14', color: WHITE, bgcolor: BLACK },
+		steps: [{ down: [{ actionId: 'snapshot_recall', options: { snapshot: SNAPSHOT_EXPR } }], up: [] }],
+		feedbacks: [
+			{ feedbackId: 'snapshot_last', options: { snapshot: SNAPSHOT_EXPR }, style: { bgcolor: DARK_GREEN, color: WHITE } },
+			{ feedbackId: 'snapshot_active', options: { snapshot: SNAPSHOT_EXPR }, style: { bgcolor: GREEN, color: BLACK } },
+		],
+		localVariables: [SNAPSHOT_VAR],
+	}
+	presets['snapshot_save'] = {
+		type: 'simple',
+		name: 'Save snapshot (set the name first)',
+		notes: 'Saves the current state of all outputs. Change the "snapshot" local variable to the name you want.',
+		style: { text: 'SAVE\\n$(local:snapshot)', size: '14', color: WHITE, bgcolor: PURPLE },
+		steps: [{ down: [{ actionId: 'snapshot_save', options: { name: '$(local:snapshot)' } }], up: [] }],
+		feedbacks: [],
+		localVariables: [{ variableType: 'simple' as const, variableName: 'snapshot', startupValue: 'Snapshot 1' }],
+	}
+
 	// ---- One button per scene / source, for each output (templated) -------------------------
 	for (const kind of ['scene', 'input'] as const) {
 		presets[`aux_${kind}`] = {
@@ -139,6 +181,13 @@ export function BuildPresets(state: AuxState, label: string = MODULE_ID): { stru
 		name: 'All outputs → black',
 		style: { text: 'ALL\\nBLACK', size: '18', color: WHITE, bgcolor: BLACK },
 		steps: [{ down: [{ actionId: 'set_source', options: { aux: 'all', source: '@black' } }], up: [] }],
+		feedbacks: [],
+	}
+	presets['all_identify'] = {
+		type: 'simple',
+		name: 'Identify all outputs (toggle)',
+		style: { text: 'IDENTIFY\\nALL', size: '18', color: BLACK, bgcolor: YELLOW },
+		steps: [{ down: [{ actionId: 'identify', options: { aux: 'all', mode: 'toggle' } }], up: [] }],
 		feedbacks: [],
 	}
 	presets['all_program'] = {
@@ -173,9 +222,33 @@ export function BuildPresets(state: AuxState, label: string = MODULE_ID): { stru
 				perAux('scale_fill', 'Scale: fill', 'aux_scale_fill'),
 				perAux('scale_stretch', 'Scale: stretch', 'aux_scale_stretch'),
 				perAux('scale_center', 'Scale: 1:1 center', 'aux_scale_center'),
+				perAux('identify', 'Identify / test screen', 'aux_identify'),
+				perAux('lock', 'Lock', 'aux_lock'),
 			],
 		},
 	]
+
+	structure.push({
+		id: 'snapshots',
+		name: 'Snapshots',
+		description:
+			'Recall a saved state of all outputs. Bright green: the outputs match the snapshot; dark green: recalled last but changed since.',
+		definitions: [
+			...(state.snapshots.length > 0
+				? [
+						{
+							id: 'snapshots_recall',
+							name: 'Recall',
+							type: 'template' as const,
+							presetId: 'snapshot_recall',
+							templateVariableName: 'snapshot',
+							templateValues: state.snapshots.map((s) => ({ name: s.name, value: s.name })),
+						},
+					]
+				: []),
+			{ id: 'snapshots_save', name: 'Save', type: 'simple' as const, presets: ['snapshot_save'] },
+		],
+	})
 
 	if (state.scenes.length > 0) {
 		structure.push({
@@ -214,7 +287,7 @@ export function BuildPresets(state: AuxState, label: string = MODULE_ID): { stru
 	structure.push({
 		id: 'all',
 		name: 'All outputs',
-		definitions: ['all_off', 'all_black', 'all_program'],
+		definitions: ['all_off', 'all_black', 'all_program', 'all_identify'],
 	})
 
 	return { structure, presets }
