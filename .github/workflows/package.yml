@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    tags: ['v*']
     paths:
       - 'src/**'
       - 'companion/**'
@@ -18,6 +19,8 @@ jobs:
   package:
     name: Build and test package
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout
@@ -38,10 +41,36 @@ jobs:
       - name: Build Companion package
         run: npm run package
 
+      # archive: false -> l'artifact e' il .tgz stesso, senza zip intorno: si scarica pronto da
+      # importare in Companion (con lo zip, macOS lo scompattava e il .tgz spariva)
       - name: Upload .tgz artifact
         uses: actions/upload-artifact@v7
         with:
-          name: obs-aux-outputs-companion-module
           path: '*.tgz'
+          archive: false
           if-no-files-found: error
           retention-days: 30
+
+      # Solo per i tag v*: release stabile con il .tgz allegato (gli allegati si scaricano senza zip)
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          MANIFEST_VER=$(node -p "require('./companion/manifest.json').version")
+          TAG="$GITHUB_REF_NAME"
+          if [ "${TAG#v}" != "$VER" ] || [ "$MANIFEST_VER" != "$VER" ]; then
+            echo "Il tag $TAG non corrisponde a package.json ($VER) e companion/manifest.json ($MANIFEST_VER)"
+            exit 1
+          fi
+          FILE="obs-aux-outputs-$VER.tgz"
+          test -f "$FILE"
+          NOTES="Modulo Companion $VER per OBS Aux Outputs. Scarica $FILE e importalo in Companion da Modules > Import module package, senza scompattarlo."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$FILE" --clobber
+          else
+            gh release create "$TAG" "$FILE" --target "$GITHUB_SHA" --title "$TAG" --latest --notes "$NOTES"
+          fi
+
