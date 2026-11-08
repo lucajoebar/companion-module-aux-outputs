@@ -52,10 +52,10 @@ export type Feature = 'outputs' | 'sources' | 'onair' | 'scale' | 'alloff' | 'id
 export const BASE_FEATURES: Feature[] = ['outputs', 'sources', 'onair', 'scale', 'alloff']
 /** Plugin version that introduced each feature beyond the base set, for log messages */
 export const FEATURE_SINCE: Partial<Record<Feature, string>> = {
-	identify: '0.8.0',
-	lock: '0.8.0',
-	snapshots: '0.8.0',
-	hotkeys: '0.8.0',
+	identify: '1.0.0',
+	lock: '1.0.0',
+	snapshots: '1.0.0',
+	hotkeys: '1.0.0',
 }
 
 /** Number of outputs offered in dropdowns and presets before OBS has told us the real number */

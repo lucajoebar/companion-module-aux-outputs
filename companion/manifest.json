@@ -5,7 +5,7 @@
 	"name": "obs-aux-outputs",
 	"shortname": "aux-outputs",
 	"description": "Control the Aux Outputs for OBS plugin: independent aux video outputs, one per monitor",
-	"version": "0.3.0",
+	"version": "1.0.0",
 	"license": "MIT",
 	"repository": "https://github.com/lucajoebar/companion-module-aux-outputs",
 	"bugs": "https://github.com/lucajoebar/companion-module-aux-outputs/issues",

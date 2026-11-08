@@ -79,7 +79,7 @@ wss.on('connection', (ws) => {
     const locked = (a) => { if (a.locked) { inner({ success: false, error: 'Output locked' }); return true } return false }
     if (rt === 'GetInfo') {
       if (mode === 'v07') return inner({ success: true, pluginVersion: '0.7.0', apiVersion: 1 })
-      return inner({ success: true, pluginVersion: '0.8.0', apiVersion: mode === 'api2' ? 2 : 1, features: FEATURES_08.map((name) => ({ name })) })
+      return inner({ success: true, pluginVersion: '1.0.0', apiVersion: mode === 'api2' ? 2 : 1, features: FEATURES_08.map((name) => ({ name })) })
     }
     if (rt === 'GetState') return inner({ success: true, ...stateFor(mode) })
     if (rt === 'SetSource') {
@@ -176,7 +176,7 @@ const link = new ObsLink({ onStatus: (s, m) => statuses.push(s), onState: (s) =>
 link.configure('127.0.0.1', 4466, ''); link.start()
 await sleep(600)
 ok(link.isConnected && statuses.includes('connected') && latest?.auxes.length === 3, 'si connette e legge GetState')
-ok(info && info.pluginVersion === '0.8.0' && info.features.has('snapshots') && info.features.has('identify'), 'GetInfo: versione e funzioni del plugin')
+ok(info && info.pluginVersion === '1.0.0' && info.features.has('snapshots') && info.features.has('identify'), 'GetInfo: versione e funzioni del plugin')
 
 await link.request('SetSource', { aux: 1, source: 'Scena 2' })
 await sleep(300)
