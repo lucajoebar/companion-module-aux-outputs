@@ -9,8 +9,10 @@ on:
       - 'companion/**'
       - 'test/**'
       - 'package.json'
+      - 'package-lock.json'
       - 'tsconfig*.json'
       - '.github/workflows/package.yml'
+
 
 jobs:
   package:
