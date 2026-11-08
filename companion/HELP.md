@@ -1,10 +1,12 @@
-# OBS Aux Outputs
+# Aux Outputs for OBS
 
-Controls the **OBS Aux Outputs** plugin for OBS Studio: one independent aux video output for each monitor or projector connected to the OBS computer, each showing a scene, a source, OBS Program, OBS Preview or black.
+Controls the **Aux Outputs for OBS** plugin for OBS Studio: one independent aux video output for each monitor or projector connected to the OBS computer, each showing a scene, a source, OBS Program, OBS Preview or black.
+
+Up to version 0.7 the plugin was called *OBS Aux Outputs*: it is the same plugin, and this module works with both names.
 
 ## Setup
 
-1. Install the OBS Aux Outputs plugin in OBS Studio (OBS 33.0 or later). Snapshots, identify and lock need plugin 0.8.0 or later; with plugin 0.7.0 the other functions work and those actions are skipped with a message in the log.
+1. Install the Aux Outputs for OBS plugin in OBS Studio (OBS 33.0 or later). Snapshots, identify and lock need plugin 0.8.0 or later; with plugin 0.7.0 the other functions work and those actions are skipped with a message in the log.
 2. In OBS, open *Tools > WebSocket Server Settings* and enable the server. Note the port (4455 by default) and the password, if you use one.
 3. Add a connection with this module and fill in the OBS address, the port and the password.
 

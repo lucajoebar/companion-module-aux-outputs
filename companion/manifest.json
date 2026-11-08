@@ -4,7 +4,7 @@
 	"id": "obs-aux-outputs",
 	"name": "obs-aux-outputs",
 	"shortname": "aux-outputs",
-	"description": "Control the OBS Aux Outputs plugin: independent aux video outputs, one per monitor",
+	"description": "Control the Aux Outputs for OBS plugin: independent aux video outputs, one per monitor",
 	"version": "0.3.0",
 	"license": "MIT",
 	"repository": "https://github.com/lucajoebar/companion-module-aux-outputs",
@@ -22,7 +22,7 @@
 		"entrypoint": "../dist/main.js"
 	},
 	"legacyIds": [],
-	"manufacturer": "OBS Aux Outputs",
-	"products": ["OBS Aux Outputs"],
+	"manufacturer": "Aux Outputs for OBS",
+	"products": ["Aux Outputs for OBS"],
 	"keywords": ["OBS", "video", "projector", "aux", "output", "switcher"]
 }
