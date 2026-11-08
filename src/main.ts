@@ -6,7 +6,16 @@ import { UpdatePresets } from './presets.js'
 import { UpdateVariableDefinitions, UpdateVariableValues, type VariablesSchema } from './variables.js'
 import { UpgradeScripts } from './upgrades.js'
 import { ObsLink, type LinkStatus } from './obs.js'
-import { emptyState, stateSignature, targetOf, type AuxState } from './types.js'
+import {
+	BASE_FEATURES,
+	FEATURE_SINCE,
+	allToggleTarget,
+	emptyState,
+	stateSignature,
+	targetOf,
+	type AuxState,
+	type Feature,
+} from './types.js'
 
 export type ModuleSchema = {
 	config: ModuleConfig
@@ -25,6 +34,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 	state: AuxState = emptyState()
 	connected = false
 	pluginVersion = ''
+	features: Set<string> = new Set(BASE_FEATURES)
 	link!: ObsLink
 
 	private definitionsSignature = ''
@@ -43,6 +53,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 			onState: (state) => this.applyState(state),
 			onPluginInfo: (info) => {
 				this.pluginVersion = info.pluginVersion
+				this.features = info.features
 			},
 		})
 
@@ -88,6 +99,37 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 				this.log('warn', `${requestType} failed for output "${t}": ${e instanceof Error ? e.message : String(e)}`)
 			}
 		}
+	}
+
+	/** False (with a log message) when the plugin in OBS is too old for this function */
+	supports(feature: Feature, what: string): boolean {
+		if (this.features.has(feature)) return true
+		const since = FEATURE_SINCE[feature]
+		this.log(
+			'warn',
+			`${what}: the Aux Outputs plugin ${this.pluginVersion || ''} in OBS does not support it` +
+				(since ? `; update the plugin to ${since} or later` : ''),
+		)
+		return false
+	}
+
+	/**
+	 * On / off / toggle for one output or "all". With "all" + toggle every output gets the same
+	 * value (all off if any is on, otherwise all on), instead of being inverted one by one.
+	 */
+	async sendModeToAux(
+		aux: string,
+		requestType: string,
+		field: string,
+		mode: 'on' | 'off' | 'toggle',
+		stateField: 'onAir' | 'identify' | 'locked',
+	): Promise<void> {
+		const isAll = String(aux).trim().toLowerCase() === 'all'
+		let value: boolean | undefined
+		if (mode === 'on') value = true
+		else if (mode === 'off') value = false
+		else if (isAll) value = allToggleTarget(this.state, stateField)
+		await this.sendToAux(aux, requestType, value === undefined ? {} : { [field]: value })
 	}
 
 	/** Sends a request that does not act on a single output */

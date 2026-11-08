@@ -17,7 +17,7 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 			label: 'About',
 			width: 12,
 			value:
-				'Connects to the OBS WebSocket server (OBS Studio 28 or later: Tools > WebSocket Server Settings) and controls the OBS Aux Outputs plugin. The plugin must be installed in OBS.',
+				'Connects to the OBS WebSocket server (OBS Studio 28 or later: Tools > WebSocket Server Settings) and controls the Aux Outputs for OBS plugin. The plugin must be installed in OBS.',
 		},
 		{
 			type: 'textinput',

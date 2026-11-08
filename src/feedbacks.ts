@@ -1,6 +1,6 @@
 import type ModuleInstance from './main.js'
 import { SCALE_CHOICES, findAux, type ScaleMode } from './types.js'
-import { auxField, sourceField } from './actions.js'
+import { auxField, snapshotField, sourceField } from './actions.js'
 
 export type FeedbacksSchema = {
 	on_air: { type: 'boolean'; options: { aux: string } }
@@ -8,9 +8,23 @@ export type FeedbacksSchema = {
 	scale_is: { type: 'boolean'; options: { aux: string; mode: ScaleMode } }
 	monitor_connected: { type: 'boolean'; options: { aux: string } }
 	waiting_for_monitor: { type: 'boolean'; options: { aux: string } }
+	identify_on: { type: 'boolean'; options: { aux: string } }
+	locked: { type: 'boolean'; options: { aux: string } }
+	snapshot_active: { type: 'boolean'; options: { snapshot: string } }
+	snapshot_last: { type: 'boolean'; options: { snapshot: string } }
 }
 
-export const FEEDBACK_IDS = ['on_air', 'source_is', 'scale_is', 'monitor_connected', 'waiting_for_monitor'] as const
+export const FEEDBACK_IDS = [
+	'on_air',
+	'source_is',
+	'scale_is',
+	'monitor_connected',
+	'waiting_for_monitor',
+	'identify_on',
+	'locked',
+	'snapshot_active',
+	'snapshot_last',
+] as const
 
 export function UpdateFeedbacks(self: ModuleInstance): void {
 	const state = self.state
@@ -83,6 +97,54 @@ export function UpdateFeedbacks(self: ModuleInstance): void {
 			callback: (feedback) => {
 				const a = findAux(self.state, feedback.options.aux)
 				return self.connected && !!a && a.wantsOn && !a.onAir
+			},
+		},
+		identify_on: {
+			name: 'Output shows the identify screen',
+			description: 'True while the identify and test screen is shown on the output.',
+			type: 'boolean',
+			defaultStyle: { bgcolor: 0xffff00, color: 0x000000 },
+			options: [auxField(state, false)],
+			callback: (feedback) => {
+				const a = findAux(self.state, feedback.options.aux)
+				return self.connected && !!a && a.identify
+			},
+		},
+		locked: {
+			name: 'Output is locked',
+			description: 'True while the output is locked.',
+			type: 'boolean',
+			defaultStyle: { bgcolor: 0xff8c00, color: 0x000000 },
+			options: [auxField(state, false)],
+			callback: (feedback) => {
+				const a = findAux(self.state, feedback.options.aux)
+				return self.connected && !!a && a.locked
+			},
+		},
+		snapshot_active: {
+			name: 'Snapshot matches the outputs',
+			description:
+				'True while the current state of all outputs matches this snapshot (it turns off as soon as something is changed by hand).',
+			type: 'boolean',
+			defaultStyle: { bgcolor: 0x00cc00, color: 0x000000 },
+			options: [snapshotField(state)],
+			callback: (feedback) => {
+				const s = self.state.snapshots.find((x) => x.name.toLowerCase() === String(feedback.options.snapshot).toLowerCase())
+				return self.connected && !!s && s.active
+			},
+		},
+		snapshot_last: {
+			name: 'Snapshot was the last recalled',
+			description: 'True for the snapshot recalled or saved last, even if the outputs were changed afterwards.',
+			type: 'boolean',
+			defaultStyle: { bgcolor: 0x006600, color: 0xffffff },
+			options: [snapshotField(state)],
+			callback: (feedback) => {
+				return (
+					self.connected &&
+					self.state.lastSnapshot !== '' &&
+					self.state.lastSnapshot.toLowerCase() === String(feedback.options.snapshot).toLowerCase()
+				)
 			},
 		},
 	})

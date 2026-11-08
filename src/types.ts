@@ -25,19 +25,44 @@ export interface AuxInfo {
 	onAir: boolean
 	wantsOn: boolean
 	monitorPresent: boolean
+	identify: boolean
+	locked: boolean
+}
+
+export interface SnapshotInfo {
+	name: string
+	index: number
+	/** The current state of all outputs matches this snapshot */
+	active: boolean
 }
 
 export interface AuxState {
 	auxes: AuxInfo[]
 	scenes: string[]
 	sources: string[]
+	snapshots: SnapshotInfo[]
+	lastSnapshot: string
+}
+
+/**
+ * Functions a plugin may offer (GetInfo "features"). Plugin 0.7.0 does not send the list:
+ * it has the base set. A module action whose feature is missing is skipped with a log message.
+ */
+export type Feature = 'outputs' | 'sources' | 'onair' | 'scale' | 'alloff' | 'identify' | 'lock' | 'snapshots' | 'hotkeys'
+export const BASE_FEATURES: Feature[] = ['outputs', 'sources', 'onair', 'scale', 'alloff']
+/** Plugin version that introduced each feature beyond the base set, for log messages */
+export const FEATURE_SINCE: Partial<Record<Feature, string>> = {
+	identify: '0.8.0',
+	lock: '0.8.0',
+	snapshots: '0.8.0',
+	hotkeys: '0.8.0',
 }
 
 /** Number of outputs offered in dropdowns and presets before OBS has told us the real number */
 export const DEFAULT_AUX_COUNT = 4
 
 export function emptyState(): AuxState {
-	return { auxes: [], scenes: [], sources: [] }
+	return { auxes: [], scenes: [], sources: [], snapshots: [], lastSnapshot: '' }
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -78,10 +103,45 @@ export function parseState(raw: unknown): AuxState | null {
 			onAir: item.onAir === true,
 			wantsOn: item.wantsOn === true,
 			monitorPresent: item.monitorPresent !== false,
+			identify: item.identify === true,
+			locked: item.locked === true,
 		})
 	}
 	auxes.sort((a, b) => a.aux - b.aux)
-	return { auxes, scenes: names(raw.scenes), sources: names(raw.sources) }
+
+	const snapshots: SnapshotInfo[] = []
+	if (Array.isArray(raw.snapshots)) {
+		for (const s of raw.snapshots) {
+			if (!isRecord(s) || str(s.name) === '') continue
+			snapshots.push({ name: str(s.name), index: Number(s.index) || snapshots.length + 1, active: s.active === true })
+		}
+	}
+	return {
+		auxes,
+		scenes: names(raw.scenes),
+		sources: names(raw.sources),
+		snapshots,
+		lastSnapshot: str(raw.lastSnapshot),
+	}
+}
+
+/** Reads the feature list of GetInfo: [{"name":"identify"}, …] or ["identify", …]; missing = plugin 0.7.0 */
+export function parseFeatures(raw: unknown): Set<string> {
+	if (!Array.isArray(raw)) return new Set(BASE_FEATURES)
+	const out = new Set<string>()
+	for (const f of raw) {
+		const name = isRecord(f) ? str(f.name) : str(f)
+		if (name) out.add(name)
+	}
+	return out
+}
+
+/**
+ * Toggling "all" outputs at once: if any output is on (for that property), turn all off;
+ * otherwise turn all on. Toggling each output separately would leave them mixed.
+ */
+export function allToggleTarget(state: AuxState, field: 'onAir' | 'identify' | 'locked'): boolean {
+	return !state.auxes.some((a) => a[field])
 }
 
 /** An output can be addressed by its number ("1") or by the monitor id returned by GetState */
@@ -117,7 +177,7 @@ export function stateText(a: Pick<AuxInfo, 'onAir' | 'wantsOn'>): 'ON AIR' | 'WA
 
 /** Changes when the shape of the data changes (outputs, names, scenes, sources): then dropdowns and presets are rebuilt */
 export function stateSignature(s: AuxState): string {
-	return JSON.stringify([s.auxes.map((a) => [a.aux, a.name, a.monitor]), s.scenes, s.sources])
+	return JSON.stringify([s.auxes.map((a) => [a.aux, a.name, a.monitor]), s.scenes, s.sources, s.snapshots.map((x) => x.name)])
 }
 
 export function auxChoices(state: AuxState, includeAll: boolean): DropdownChoice<string>[] {
@@ -141,6 +201,10 @@ export function sourceChoices(state: AuxState): DropdownChoice<string>[] {
 		...state.scenes.map((n) => ({ id: n, label: `[Scene] ${n}` })),
 		...state.sources.map((n) => ({ id: n, label: `[Source] ${n}` })),
 	]
+}
+
+export function snapshotChoices(state: AuxState): DropdownChoice<string>[] {
+	return state.snapshots.map((s) => ({ id: s.name, label: `${s.index}: ${s.name}` }))
 }
 
 export function auxCount(state: AuxState): number {
