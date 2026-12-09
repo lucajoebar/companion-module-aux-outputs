@@ -16,6 +16,7 @@ const ORANGE = 0xff8c00
 const GREEN = 0x00cc00
 const DARK_GREEN = 0x006600
 const PURPLE = 0xff00ff
+const NET_GREEN = 0x27ae60
 
 const AUX_EXPR = { isExpression: true as const, value: '$(local:aux)' }
 const SOURCE_EXPR = { isExpression: true as const, value: '$(local:source)' }
@@ -126,6 +127,27 @@ export function BuildPresets(state: AuxState): { structure: Structure; presets: 
 		steps: [{ down: [{ actionId: 'lock', options: { aux: AUX_EXPR, mode: 'toggle' } }], up: [] }],
 		feedbacks: [{ feedbackId: 'locked', options: { aux: AUX_EXPR }, style: { bgcolor: ORANGE, color: BLACK } }],
 		localVariables: [AUX_VAR],
+	}
+
+	// ---- Network (NDI / OMT) -------------------------------------------------------------------
+	for (const net of [
+		{ id: 'ndi', text: 'NDI' },
+		{ id: 'omt', text: 'OMT' },
+	] as const) {
+		presets[`aux_${net.id}`] = {
+			type: 'simple',
+			name: `${net.text} network output (toggle)`,
+			style: { text: `${v('aux$(local:aux)_name')}\\n${net.text}`, size: '14', color: WHITE, bgcolor: BLACK },
+			steps: [{ down: [{ actionId: 'network', options: { aux: AUX_EXPR, protocol: net.id, mode: 'toggle' } }], up: [] }],
+			feedbacks: [
+				{
+					feedbackId: 'network_on',
+					options: { aux: AUX_EXPR, protocol: net.id },
+					style: { bgcolor: NET_GREEN, color: WHITE },
+				},
+			],
+			localVariables: [AUX_VAR],
+		}
 	}
 
 	// ---- Snapshots -----------------------------------------------------------------------------

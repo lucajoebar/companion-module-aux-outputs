@@ -27,7 +27,22 @@ export interface AuxInfo {
 	monitorPresent: boolean
 	identify: boolean
 	locked: boolean
+	/** Network-only output (NET n), without a monitor (plugin 1.1.0) */
+	virtual: boolean
+	/** Default name: AUX n or NET n */
+	label: string
+	/** Sending over NDI / OMT (plugin 1.1.0) */
+	ndi: boolean
+	omt: boolean
+	/** Name of the NDI/OMT stream */
+	streamName: string
 }
+
+export type NetProtocol = 'ndi' | 'omt'
+export const NET_CHOICES: DropdownChoice<NetProtocol>[] = [
+	{ id: 'ndi', label: 'NDI' },
+	{ id: 'omt', label: 'OMT' },
+]
 
 export interface SnapshotInfo {
 	name: string
@@ -42,13 +57,27 @@ export interface AuxState {
 	sources: string[]
 	snapshots: SnapshotInfo[]
 	lastSnapshot: string
+	/** NDI runtime installed on the OBS computer / OMT libraries present (plugin 1.1.0) */
+	ndiAvailable: boolean
+	omtAvailable: boolean
 }
 
 /**
  * Functions a plugin may offer (GetInfo "features"). Plugin 0.7.0 does not send the list:
  * it has the base set. A module action whose feature is missing is skipped with a log message.
  */
-export type Feature = 'outputs' | 'sources' | 'onair' | 'scale' | 'alloff' | 'identify' | 'lock' | 'snapshots' | 'hotkeys'
+export type Feature =
+	| 'outputs'
+	| 'sources'
+	| 'onair'
+	| 'scale'
+	| 'alloff'
+	| 'identify'
+	| 'lock'
+	| 'snapshots'
+	| 'hotkeys'
+	| 'ndi'
+	| 'omt'
 export const BASE_FEATURES: Feature[] = ['outputs', 'sources', 'onair', 'scale', 'alloff']
 /** Plugin version that introduced each feature beyond the base set, for log messages */
 export const FEATURE_SINCE: Partial<Record<Feature, string>> = {
@@ -56,13 +85,23 @@ export const FEATURE_SINCE: Partial<Record<Feature, string>> = {
 	lock: '1.0.0',
 	snapshots: '1.0.0',
 	hotkeys: '1.0.0',
+	ndi: '1.1.0',
+	omt: '1.1.0',
 }
 
 /** Number of outputs offered in dropdowns and presets before OBS has told us the real number */
 export const DEFAULT_AUX_COUNT = 4
 
 export function emptyState(): AuxState {
-	return { auxes: [], scenes: [], sources: [], snapshots: [], lastSnapshot: '' }
+	return {
+		auxes: [],
+		scenes: [],
+		sources: [],
+		snapshots: [],
+		lastSnapshot: '',
+		ndiAvailable: false,
+		omtAvailable: false,
+	}
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -105,6 +144,11 @@ export function parseState(raw: unknown): AuxState | null {
 			monitorPresent: item.monitorPresent !== false,
 			identify: item.identify === true,
 			locked: item.locked === true,
+			virtual: item.virtual === true,
+			label: str(item.label) || `AUX ${aux}`,
+			ndi: item.ndi === true,
+			omt: item.omt === true,
+			streamName: str(item.streamName),
 		})
 	}
 	auxes.sort((a, b) => a.aux - b.aux)
@@ -122,6 +166,8 @@ export function parseState(raw: unknown): AuxState | null {
 		sources: names(raw.sources),
 		snapshots,
 		lastSnapshot: str(raw.lastSnapshot),
+		ndiAvailable: raw.ndiAvailable === true,
+		omtAvailable: raw.omtAvailable === true,
 	}
 }
 
@@ -140,7 +186,7 @@ export function parseFeatures(raw: unknown): Set<string> {
  * Toggling "all" outputs at once: if any output is on (for that property), turn all off;
  * otherwise turn all on. Toggling each output separately would leave them mixed.
  */
-export function allToggleTarget(state: AuxState, field: 'onAir' | 'identify' | 'locked'): boolean {
+export function allToggleTarget(state: AuxState, field: 'onAir' | 'identify' | 'locked' | NetProtocol): boolean {
 	return !state.auxes.some((a) => a[field])
 }
 
@@ -177,7 +223,12 @@ export function stateText(a: Pick<AuxInfo, 'onAir' | 'wantsOn'>): 'ON AIR' | 'WA
 
 /** Changes when the shape of the data changes (outputs, names, scenes, sources): then dropdowns and presets are rebuilt */
 export function stateSignature(s: AuxState): string {
-	return JSON.stringify([s.auxes.map((a) => [a.aux, a.name, a.monitor]), s.scenes, s.sources, s.snapshots.map((x) => x.name)])
+	return JSON.stringify([
+		s.auxes.map((a) => [a.aux, a.name, a.monitor, a.virtual]),
+		s.scenes,
+		s.sources,
+		s.snapshots.map((x) => x.name),
+	])
 }
 
 export function auxChoices(state: AuxState, includeAll: boolean): DropdownChoice<string>[] {
@@ -187,7 +238,8 @@ export function auxChoices(state: AuxState, includeAll: boolean): DropdownChoice
 		for (let i = 1; i <= DEFAULT_AUX_COUNT; i++) list.push({ id: String(i), label: `AUX ${i}` })
 	} else {
 		for (const a of state.auxes) {
-			list.push({ id: String(a.aux), label: `${a.aux}: ${a.name} (${a.monitor || 'monitor missing'})` })
+			const where = a.virtual ? 'network only' : a.monitor || 'monitor missing'
+			list.push({ id: String(a.aux), label: `${a.aux}: ${a.name} (${where})` })
 		}
 	}
 	return list

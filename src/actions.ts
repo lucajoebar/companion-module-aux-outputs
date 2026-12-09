@@ -1,6 +1,15 @@
 import type { CompanionInputFieldDropdown } from '@companion-module/base'
 import type ModuleInstance from './main.js'
-import { SCALE_CHOICES, auxChoices, snapshotChoices, sourceChoices, type AuxState, type ScaleMode } from './types.js'
+import {
+	NET_CHOICES,
+	SCALE_CHOICES,
+	auxChoices,
+	snapshotChoices,
+	sourceChoices,
+	type AuxState,
+	type NetProtocol,
+	type ScaleMode,
+} from './types.js'
 
 type Mode = 'on' | 'off' | 'toggle'
 
@@ -11,6 +20,7 @@ export type ActionsSchema = {
 	all_off: { options: Record<string, never> }
 	identify: { options: { aux: string; mode: Mode } }
 	lock: { options: { aux: string; mode: Mode } }
+	network: { options: { aux: string; protocol: NetProtocol; mode: Mode } }
 	snapshot_recall: { options: { snapshot: string } }
 	snapshot_save: { options: { name: string } }
 	snapshot_delete: { options: { snapshot: string } }
@@ -143,6 +153,27 @@ export function UpdateActions(self: ModuleInstance): void {
 			callback: async (event) => {
 				if (!self.supports('lock', 'Lock')) return
 				await self.sendModeToAux(event.options.aux, 'SetLock', 'locked', event.options.mode, 'locked')
+			},
+		},
+		network: {
+			name: 'Network output (NDI / OMT)',
+			description:
+				'Send an output to the network over NDI or OMT, stop it, or toggle it. It works without a monitor and while the output is off. NDI needs the NDI runtime on the OBS computer.',
+			options: [
+				auxField(state, true),
+				{
+					id: 'protocol',
+					type: 'dropdown',
+					label: 'Protocol',
+					choices: NET_CHOICES,
+					default: 'ndi',
+				},
+				modeField('Send', 'Stop'),
+			],
+			callback: async (event) => {
+				const p = event.options.protocol === 'omt' ? 'omt' : 'ndi'
+				if (!self.supports(p, p === 'ndi' ? 'NDI output' : 'OMT output')) return
+				await self.sendNetworkToAux(event.options.aux, p, event.options.mode)
 			},
 		},
 		snapshot_recall: {

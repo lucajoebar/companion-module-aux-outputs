@@ -19,6 +19,8 @@ The connection status explains problems:
 
 ## Choosing an output
 
+Outputs are numbered in the order of the plugin's dock: first the ones with a monitor (AUX 1, AUX 2…), then the network-only ones (NET 1, NET 2…), which exist from plugin 1.1.0.
+
 Every action and feedback has an **Output** field. Pick one from the list, or type:
 
 - a number, such as `1`, for the output called AUX 1 (counted from the left, as in the plugin's dock)
@@ -41,6 +43,7 @@ The field accepts variables and expressions, so a single button design can be re
 | Save snapshot | Saves the current state of all outputs under a name (replaces one with the same name) |
 | Delete snapshot | Deletes a snapshot |
 | Rename snapshot | Gives a snapshot a new name; it keeps its place in the list |
+| Network output (NDI / OMT) | Sends an output to the network over NDI or OMT, stops it, or toggles it. Works without a monitor and while the output is off. NDI needs the NDI runtime (NDI Tools) on the OBS computer (plugin 1.1.0) |
 | Refresh state from OBS | Reads the state again (done automatically every few seconds and on every change) |
 
 ## Feedbacks
@@ -54,18 +57,19 @@ The field accepts variables and expressions, so a single button design can be re
 | Output waiting for its monitor | the output was on air but its monitor is unplugged; it returns on air by itself |
 | Output shows the identify screen | the identify and test screen is shown on the output |
 | Output is locked | the output is locked |
+| Output is sent over NDI / OMT | the output is being sent to the network with the chosen protocol |
 | Snapshot matches the outputs | the current state of all outputs matches the snapshot (turns off as soon as something is changed by hand) |
 | Snapshot was the last recalled | the snapshot was recalled or saved last, even if the outputs were changed since |
 
 ## Variables
 
-For each output `n` (1, 2, 3…): `aux<n>_name`, `aux<n>_state` (ON AIR, OFF or WAITING), `aux<n>_source`, `aux<n>_source_label`, `aux<n>_kind`, `aux<n>_scale`, `aux<n>_monitor`, `aux<n>_resolution`, `aux<n>_identify` (1 or 0), `aux<n>_locked` (1 or 0).
+For each output `n` (1, 2, 3…): `aux<n>_name`, `aux<n>_state` (ON AIR, OFF or WAITING), `aux<n>_source`, `aux<n>_source_label`, `aux<n>_kind`, `aux<n>_scale`, `aux<n>_monitor`, `aux<n>_resolution`, `aux<n>_identify` (1 or 0), `aux<n>_locked` (1 or 0), `aux<n>_ndi` and `aux<n>_omt` (1 or 0), `aux<n>_stream` (network name), `aux<n>_network_only` (1 or 0).
 Snapshots: `snapshot_count`, `snapshot_last`, `snapshot_active` (the snapshot(s) matching the outputs now), and `snapshot<n>_name` for each position in the list.
-General: `connected` (1 or 0), `aux_count`, `plugin_version` and `plugin_features`.
+General: `connected` (1 or 0), `aux_count`, `plugin_version`, `plugin_features`, `ndi_available` and `omt_available` (1 or 0).
 
 ## Presets
 
-Ready-made buttons for every output: on air toggle, Black, Program, Preview, the four scale modes, identify, lock, and one button per scene and per source. Every button has an `aux` local variable (and the scene and source buttons have a `source` one) that can be changed to point it at a different output.
+Ready-made buttons for every output: on air toggle, Black, Program, Preview, the four scale modes, identify, lock, NDI and OMT, and one button per scene and per source. Every button has an `aux` local variable (and the scene and source buttons have a `source` one) that can be changed to point it at a different output.
 
 Snapshots: one button per saved snapshot, bright green while the outputs match it and dark green when it was recalled last but something changed since, plus a *Save snapshot* button (set its `snapshot` local variable to the name you want).
 

@@ -1,5 +1,5 @@
 import type ModuleInstance from './main.js'
-import { SCALE_CHOICES, findAux, type ScaleMode } from './types.js'
+import { NET_CHOICES, SCALE_CHOICES, findAux, type NetProtocol, type ScaleMode } from './types.js'
 import { auxField, snapshotField, sourceField } from './actions.js'
 
 export type FeedbacksSchema = {
@@ -10,6 +10,7 @@ export type FeedbacksSchema = {
 	waiting_for_monitor: { type: 'boolean'; options: { aux: string } }
 	identify_on: { type: 'boolean'; options: { aux: string } }
 	locked: { type: 'boolean'; options: { aux: string } }
+	network_on: { type: 'boolean'; options: { aux: string; protocol: NetProtocol } }
 	snapshot_active: { type: 'boolean'; options: { snapshot: string } }
 	snapshot_last: { type: 'boolean'; options: { snapshot: string } }
 }
@@ -22,6 +23,7 @@ export const FEEDBACK_IDS = [
 	'waiting_for_monitor',
 	'identify_on',
 	'locked',
+	'network_on',
 	'snapshot_active',
 	'snapshot_last',
 ] as const
@@ -108,6 +110,21 @@ export function UpdateFeedbacks(self: ModuleInstance): void {
 			callback: (feedback) => {
 				const a = findAux(self.state, feedback.options.aux)
 				return self.connected && !!a && a.identify
+			},
+		},
+		network_on: {
+			name: 'Output is sent over NDI / OMT',
+			description: 'True while the output is being sent to the network with the chosen protocol.',
+			type: 'boolean',
+			defaultStyle: { bgcolor: 0x27ae60, color: 0xffffff },
+			options: [
+				auxField(state, false),
+				{ id: 'protocol', type: 'dropdown', label: 'Protocol', choices: NET_CHOICES, default: 'ndi' },
+			],
+			callback: (feedback) => {
+				const a = findAux(self.state, feedback.options.aux)
+				const p = feedback.options.protocol === 'omt' ? 'omt' : 'ndi'
+				return self.connected && !!a && a[p]
 			},
 		},
 		locked: {

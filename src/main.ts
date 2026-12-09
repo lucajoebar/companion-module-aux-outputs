@@ -15,6 +15,7 @@ import {
 	targetOf,
 	type AuxState,
 	type Feature,
+	type NetProtocol,
 } from './types.js'
 
 export type ModuleSchema = {
@@ -130,6 +131,24 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		else if (mode === 'off') value = false
 		else if (isAll) value = allToggleTarget(this.state, stateField)
 		await this.sendToAux(aux, requestType, value === undefined ? {} : { [field]: value })
+	}
+
+	/** SetNetwork on one output or on all: with "all", toggle turns all off if any sends, otherwise all on */
+	async sendNetworkToAux(aux: string, protocol: NetProtocol, mode: 'on' | 'off' | 'toggle'): Promise<void> {
+		const isAll = String(aux).trim().toLowerCase() === 'all'
+		let value: boolean | undefined
+		if (mode === 'on') value = true
+		else if (mode === 'off') value = false
+		else if (isAll) value = allToggleTarget(this.state, protocol)
+		if (value === true && !(protocol === 'ndi' ? this.state.ndiAvailable : this.state.omtAvailable)) {
+			this.log(
+				'warn',
+				protocol === 'ndi'
+					? 'NDI is not available in OBS: install NDI Tools (NDI runtime) on the OBS computer and restart OBS'
+					: 'OMT is not available in OBS: reinstall the Aux Outputs plugin',
+			)
+		}
+		await this.sendToAux(aux, 'SetNetwork', value === undefined ? { protocol } : { protocol, on: value })
 	}
 
 	/** Sends a request that does not act on a single output */

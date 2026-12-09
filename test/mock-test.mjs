@@ -16,12 +16,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // ---- stato finto del plugin 0.8 (stessa forma di FillState) ----
 const mk = (n, extra = {}) => ({ aux: n, screen: `MON${n}|S${n}`, monitor: `MON${n}`, resolution: '1920x1080', name: `AUX ${n}`,
   source: '', sourceKind: 'black', scale: 'fit', onAir: false, wantsOn: false, monitorPresent: true,
-  identify: false, locked: false, ...extra })
+  identify: false, locked: false, virtual: false, label: `AUX ${n}`, ndi: false, omt: false, streamName: `AUX ${n}`, ...extra })
 const plugin = { auxes: [mk(1), mk(2, { name: 'Palco' }), mk(3)], scenes: [{ name: 'Scena 1' }, { name: 'Scena 2' }],
-  sources: [{ name: 'Camera 1' }], snapshots: [], lastSnapshot: '' }
+  sources: [{ name: 'Camera 1' }], snapshots: [], lastSnapshot: '', ndiAvailable: false, omtAvailable: true }
 const savedSnapshots = new Map() // nome -> stato delle uscite
 
-const FEATURES_08 = ['outputs', 'sources', 'onair', 'scale', 'alloff', 'identify', 'lock', 'snapshots', 'hotkeys']
+const FEATURES_08 = ['outputs', 'sources', 'onair', 'scale', 'alloff', 'identify', 'lock', 'snapshots', 'hotkeys', 'ndi', 'omt']
 const pick = (a) => ({ source: a.source, sourceKind: a.sourceKind, scale: a.scale, onAir: a.onAir })
 const same = (a, b) => a.source === b.source && a.sourceKind === b.sourceKind && a.scale === b.scale && a.onAir === b.onAir
 function snapshotList() {
@@ -44,7 +44,7 @@ function stateFor(m) {
 //  'api2'      plugin con un'API remota piu nuova di quella supportata dal modulo
 let mode = 'ok'
 const BASE_REQ = ['GetInfo', 'GetState', 'SetSource', 'SetOnAir', 'SetScaleMode', 'AllOff']
-const REQUESTS = { ok: [...BASE_REQ, 'SetIdentify', 'SetLock', 'SaveSnapshot', 'RecallSnapshot', 'DeleteSnapshot', 'RenameSnapshot'],
+const REQUESTS = { ok: [...BASE_REQ, 'SetIdentify', 'SetLock', 'SaveSnapshot', 'RecallSnapshot', 'DeleteSnapshot', 'RenameSnapshot', 'SetNetwork'],
   v07: BASE_REQ, oldplugin: ['GetAuxOutputs', 'SetAuxOutputSource', 'SetAuxOutputScale', 'SetAuxOutputState'] }
 const identifiedSubs = []
 const wss = new WebSocketServer({ port: 4466, handleProtocols: (p) => (p.has('obswebsocket.msgpack') ? 'obswebsocket.msgpack' : false) })
@@ -104,6 +104,13 @@ wss.on('connection', (ws) => {
       a.locked = rd.locked === undefined ? !a.locked : rd.locked; if (a.locked) a.identify = false
       return done()
     }
+    if (rt === 'SetNetwork') {
+      const a = find(); if (!a) return inner({ success: false, error: 'Aux not found' }); if (locked(a)) return
+      const p = rd.protocol; if (p !== 'ndi' && p !== 'omt') return inner({ success: false, error: 'Unknown protocol: ' + p })
+      const want = rd.on === undefined ? !a[p] : rd.on
+      if (want && !plugin[p + 'Available']) return inner({ success: false, error: p === 'ndi' ? 'NDI runtime not installed' : 'OMT libraries not available' })
+      a[p] = want; return done()
+    }
     if (rt === 'SaveSnapshot') {
       if (!rd.name) return inner({ success: false, error: 'Missing snapshot name' })
       savedSnapshots.set(rd.name, Object.fromEntries(plugin.auxes.map((a) => [a.aux, pick(a)])))
@@ -139,6 +146,10 @@ ok(parsed.snapshots.length === 2 && parsed.snapshots[0].active === true && parse
 const old = parseState({ auxes: [{ aux: 1, name: 'AUX 1', sourceKind: 'black', scale: 'fit' }], scenes: [], sources: [] })
 ok(old && old.auxes[0].identify === false && old.auxes[0].locked === false && old.snapshots.length === 0 && old.lastSnapshot === '', 'stato del plugin 0.7.0: nuovi campi con valori predefiniti')
 ok(parseState({ nope: 1 }) === null, 'parseState rifiuta dati non validi')
+const withNet = parseState({ auxes: [{ aux: 1, name: 'Palco', monitor: 'MON1' }, { aux: 2, name: 'Regia', virtual: true, label: 'NET 1', ndi: true, streamName: 'Regia' }], scenes: [], sources: [], ndiAvailable: true })
+ok(withNet.auxes[1].virtual && withNet.auxes[1].ndi && !withNet.auxes[1].omt && withNet.ndiAvailable && !withNet.omtAvailable && old.auxes[0].virtual === false, 'parseState legge aux di rete e stato NDI/OMT')
+ok(auxChoices(withNet, false)[1].label === '2: Regia (network only)', 'scelte aux: le aux di rete sono indicate come tali')
+ok(allToggleTarget({ auxes: [{ ndi: true }, { ndi: false }] }, 'ndi') === false, '"tutte" + inverti vale anche per NDI/OMT')
 ok(JSON.stringify(targetOf('2')) === '{"aux":2}' && targetOf('MON1|S1').screen === 'MON1|S1' && targetOf(3).aux === 3, 'targetOf distingue numero e id monitor')
 ok(findAux(parsed, '2')?.name === 'Palco' && findAux(parsed, 'MON3|S3')?.aux === 3 && !findAux(parsed, '9'), 'findAux per numero e per monitor')
 ok(stateText({ onAir: false, wantsOn: true }) === 'WAITING' && sourceLabel({ sourceKind: 'program', source: '@program' }) === 'Program', 'etichette di stato e sorgente')
@@ -168,7 +179,7 @@ ok(structure.find((s) => s.id === 'scenes')?.definitions.length === 3, 'un grupp
 const snapSec = structure.find((s) => s.id === 'snapshots')
 ok(snapSec && snapSec.definitions.some((d) => d.presetId === 'snapshot_recall' && d.templateValues.length === 2), 'sezione snapshot con un tasto per snapshot')
 ok(BuildPresets({ ...parsed, snapshots: [] }).structure.find((s) => s.id === 'snapshots').definitions.length === 1, 'senza snapshot resta solo il tasto "salva"')
-ok(['aux_identify', 'aux_lock', 'all_identify', 'snapshot_save'].every((p) => ids.has(p)), 'preset per identificazione, blocco, identifica tutte e salva snapshot')
+ok(['aux_identify', 'aux_lock', 'all_identify', 'snapshot_save', 'aux_ndi', 'aux_omt'].every((p) => ids.has(p)), 'preset per identificazione, blocco, identifica tutte, salva snapshot, NDI e OMT')
 
 // ---- ObsLink contro il finto OBS (plugin 0.8) ----
 const statuses = []; let latest = null; let info = null
@@ -205,6 +216,17 @@ err = null
 try { await link.request('SetSource', { aux: 3, source: 'Camera 1' }) } catch (e) { err = e }
 ok(err && /Output locked/.test(err.message), "un'uscita bloccata rifiuta i comandi")
 await link.request('SetLock', { aux: 3, locked: false })
+
+// uscite di rete (1.1.0)
+await link.request('SetNetwork', { aux: 2, protocol: 'omt', on: true })
+await sleep(200)
+ok(latest.auxes[1].omt === true && latest.auxes[1].ndi === false && latest.omtAvailable === true, 'SetNetwork accende OMT')
+err = null
+try { await link.request('SetNetwork', { aux: 2, protocol: 'ndi', on: true }) } catch (e) { err = e }
+ok(err && /NDI runtime not installed/.test(err.message), 'NDI senza runtime: errore chiaro dal plugin')
+await link.request('SetNetwork', { aux: 2, protocol: 'omt' })
+await sleep(200)
+ok(latest.auxes[1].omt === false, 'SetNetwork senza "on" inverte lo stato')
 
 // snapshot: salva, cambia, richiama
 await link.request('SaveSnapshot', { name: 'Apertura' })
