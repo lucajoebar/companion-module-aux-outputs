@@ -2,6 +2,7 @@ import type { CompanionInputFieldDropdown } from '@companion-module/base'
 import type ModuleInstance from './main.js'
 import {
 	NET_CHOICES,
+	NET_RESOLUTION_CHOICES,
 	SCALE_CHOICES,
 	auxChoices,
 	snapshotChoices,
@@ -21,6 +22,7 @@ export type ActionsSchema = {
 	identify: { options: { aux: string; mode: Mode } }
 	lock: { options: { aux: string; mode: Mode } }
 	network: { options: { aux: string; protocol: NetProtocol; mode: Mode } }
+	network_resolution: { options: { aux: string; resolution: string } }
 	snapshot_recall: { options: { snapshot: string } }
 	snapshot_save: { options: { name: string } }
 	snapshot_delete: { options: { snapshot: string } }
@@ -174,6 +176,29 @@ export function UpdateActions(self: ModuleInstance): void {
 				const p = event.options.protocol === 'omt' ? 'omt' : 'ndi'
 				if (!self.supports(p, p === 'ndi' ? 'NDI output' : 'OMT output')) return
 				await self.sendNetworkToAux(event.options.aux, p, event.options.mode)
+			},
+		},
+		network_resolution: {
+			name: 'Network resolution (NDI / OMT)',
+			description:
+				'Resolution of the NDI/OMT stream of an output. Pick one or type your own as width x height (for example 1920x1080). The stream keeps running.',
+			options: [
+				auxField(state, true),
+				{
+					id: 'resolution',
+					type: 'dropdown',
+					label: 'Resolution',
+					choices: NET_RESOLUTION_CHOICES,
+					default: 'canvas',
+					allowCustom: true,
+					regex: '/^(canvas|monitor|\\d{2,5}\\s*[x*]\\s*\\d{2,5})$/i',
+				},
+			],
+			callback: async (event) => {
+				if (!self.supports('netresolution', 'Network resolution')) return
+				await self.sendToAux(event.options.aux, 'SetNetworkResolution', {
+					resolution: String(event.options.resolution).trim(),
+				})
 			},
 		},
 		snapshot_recall: {

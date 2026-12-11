@@ -16,12 +16,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // ---- stato finto del plugin 0.8 (stessa forma di FillState) ----
 const mk = (n, extra = {}) => ({ aux: n, screen: `MON${n}|S${n}`, monitor: `MON${n}`, resolution: '1920x1080', name: `AUX ${n}`,
   source: '', sourceKind: 'black', scale: 'fit', onAir: false, wantsOn: false, monitorPresent: true,
-  identify: false, locked: false, virtual: false, label: `AUX ${n}`, ndi: false, omt: false, streamName: `AUX ${n}`, ...extra })
+  identify: false, locked: false, virtual: false, label: `AUX ${n}`, ndi: false, omt: false, streamName: `AUX ${n}`, netResolution: 'canvas', netWidth: 1920, netHeight: 1080, ...extra })
 const plugin = { auxes: [mk(1), mk(2, { name: 'Palco' }), mk(3)], scenes: [{ name: 'Scena 1' }, { name: 'Scena 2' }],
   sources: [{ name: 'Camera 1' }], snapshots: [], lastSnapshot: '', ndiAvailable: false, omtAvailable: true }
 const savedSnapshots = new Map() // nome -> stato delle uscite
 
-const FEATURES_08 = ['outputs', 'sources', 'onair', 'scale', 'alloff', 'identify', 'lock', 'snapshots', 'hotkeys', 'ndi', 'omt']
+const FEATURES_08 = ['outputs', 'sources', 'onair', 'scale', 'alloff', 'identify', 'lock', 'snapshots', 'hotkeys', 'ndi', 'omt', 'netresolution']
 const pick = (a) => ({ source: a.source, sourceKind: a.sourceKind, scale: a.scale, onAir: a.onAir })
 const same = (a, b) => a.source === b.source && a.sourceKind === b.sourceKind && a.scale === b.scale && a.onAir === b.onAir
 function snapshotList() {
@@ -44,7 +44,7 @@ function stateFor(m) {
 //  'api2'      plugin con un'API remota piu nuova di quella supportata dal modulo
 let mode = 'ok'
 const BASE_REQ = ['GetInfo', 'GetState', 'SetSource', 'SetOnAir', 'SetScaleMode', 'AllOff']
-const REQUESTS = { ok: [...BASE_REQ, 'SetIdentify', 'SetLock', 'SaveSnapshot', 'RecallSnapshot', 'DeleteSnapshot', 'RenameSnapshot', 'SetNetwork'],
+const REQUESTS = { ok: [...BASE_REQ, 'SetIdentify', 'SetLock', 'SaveSnapshot', 'RecallSnapshot', 'DeleteSnapshot', 'RenameSnapshot', 'SetNetwork', 'SetNetworkResolution'],
   v07: BASE_REQ, oldplugin: ['GetAuxOutputs', 'SetAuxOutputSource', 'SetAuxOutputScale', 'SetAuxOutputState'] }
 const identifiedSubs = []
 const wss = new WebSocketServer({ port: 4466, handleProtocols: (p) => (p.has('obswebsocket.msgpack') ? 'obswebsocket.msgpack' : false) })
@@ -110,6 +110,14 @@ wss.on('connection', (ws) => {
       const want = rd.on === undefined ? !a[p] : rd.on
       if (want && !plugin[p + 'Available']) return inner({ success: false, error: p === 'ndi' ? 'NDI runtime not installed' : 'OMT libraries not available' })
       a[p] = want; return done()
+    }
+    if (rt === 'SetNetworkResolution') {
+      const a = find(); if (!a) return inner({ success: false, error: 'Aux not found' }); if (locked(a)) return
+      const v = String(rd.resolution || '').toLowerCase(); const m = /^(\d{2,5})\s*[x*]\s*(\d{2,5})$/.exec(v)
+      if (v === 'canvas') { a.netResolution = 'canvas'; a.netWidth = 1920; a.netHeight = 1080 }
+      else if (m) { a.netResolution = `${m[1]}x${m[2]}`; a.netWidth = +m[1]; a.netHeight = +m[2] }
+      else return inner({ success: false, error: 'Invalid resolution: ' + rd.resolution })
+      return done()
     }
     if (rt === 'SaveSnapshot') {
       if (!rd.name) return inner({ success: false, error: 'Missing snapshot name' })
@@ -227,6 +235,9 @@ ok(err && /NDI runtime not installed/.test(err.message), 'NDI senza runtime: err
 await link.request('SetNetwork', { aux: 2, protocol: 'omt' })
 await sleep(200)
 ok(latest.auxes[1].omt === false, 'SetNetwork senza "on" inverte lo stato')
+await link.request('SetNetworkResolution', { aux: 2, resolution: '1080x1920' })
+await sleep(200)
+ok(latest.auxes[1].netWidth === 1080 && latest.auxes[1].netHeight === 1920, 'SetNetworkResolution imposta la risoluzione di rete')
 
 // snapshot: salva, cambia, richiama
 await link.request('SaveSnapshot', { name: 'Apertura' })
