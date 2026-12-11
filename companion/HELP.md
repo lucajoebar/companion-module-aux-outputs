@@ -44,6 +44,7 @@ The field accepts variables and expressions, so a single button design can be re
 | Delete snapshot | Deletes a snapshot |
 | Rename snapshot | Gives a snapshot a new name; it keeps its place in the list |
 | Network output (NDI / OMT) | Sends an output to the network over NDI or OMT, stops it, or toggles it. Works without a monitor and while the output is off. NDI needs the NDI runtime (NDI Tools) on the OBS computer (plugin 1.1.0) |
+| Network resolution (NDI / OMT) | Resolution of an output's NDI/OMT stream: same as canvas, same as monitor, a preset (4K, 1080p, 720p, vertical) or your own as width x height (plugin 1.2.0) |
 | Refresh state from OBS | Reads the state again (done automatically every few seconds and on every change) |
 
 ## Feedbacks
@@ -63,7 +64,7 @@ The field accepts variables and expressions, so a single button design can be re
 
 ## Variables
 
-For each output `n` (1, 2, 3…): `aux<n>_name`, `aux<n>_state` (ON AIR, OFF or WAITING), `aux<n>_source`, `aux<n>_source_label`, `aux<n>_kind`, `aux<n>_scale`, `aux<n>_monitor`, `aux<n>_resolution`, `aux<n>_identify` (1 or 0), `aux<n>_locked` (1 or 0), `aux<n>_ndi` and `aux<n>_omt` (1 or 0), `aux<n>_stream` (network name), `aux<n>_network_only` (1 or 0).
+For each output `n` (1, 2, 3…): `aux<n>_name`, `aux<n>_state` (ON AIR, OFF or WAITING), `aux<n>_source`, `aux<n>_source_label`, `aux<n>_kind`, `aux<n>_scale`, `aux<n>_monitor`, `aux<n>_resolution`, `aux<n>_identify` (1 or 0), `aux<n>_locked` (1 or 0), `aux<n>_ndi` and `aux<n>_omt` (1 or 0), `aux<n>_stream` (network name), `aux<n>_net_resolution`, `aux<n>_network_only` (1 or 0).
 Snapshots: `snapshot_count`, `snapshot_last`, `snapshot_active` (the snapshot(s) matching the outputs now), and `snapshot<n>_name` for each position in the list.
 General: `connected` (1 or 0), `aux_count`, `plugin_version`, `plugin_features`, `ndi_available` and `omt_available` (1 or 0).
 

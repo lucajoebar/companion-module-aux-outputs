@@ -43,6 +43,7 @@ export function UpdateVariableDefinitions(self: ModuleInstance): void {
 		defs[`aux${i}_ndi`] = { name: `AUX ${i}: sent over NDI (1 or 0)` }
 		defs[`aux${i}_omt`] = { name: `AUX ${i}: sent over OMT (1 or 0)` }
 		defs[`aux${i}_stream`] = { name: `AUX ${i}: NDI/OMT stream name` }
+		defs[`aux${i}_net_resolution`] = { name: `AUX ${i}: NDI/OMT stream resolution (e.g. 1920x1080)` }
 		defs[`aux${i}_network_only`] = { name: `AUX ${i}: network-only output without a monitor (1 or 0)` }
 	}
 	for (let i = 1; i <= snapshotCount(self.state); i++) {
@@ -82,6 +83,7 @@ export function UpdateVariableValues(self: ModuleInstance): void {
 		values[`aux${i}_ndi`] = a?.ndi ? 1 : 0
 		values[`aux${i}_omt`] = a?.omt ? 1 : 0
 		values[`aux${i}_stream`] = a ? a.streamName : ''
+		values[`aux${i}_net_resolution`] = a && a.netWidth ? `${a.netWidth}x${a.netHeight}` : ''
 		values[`aux${i}_network_only`] = a?.virtual ? 1 : 0
 	}
 	for (let i = 1; i <= snapshotCount(state); i++) {

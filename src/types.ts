@@ -36,9 +36,23 @@ export interface AuxInfo {
 	omt: boolean
 	/** Name of the NDI/OMT stream */
 	streamName: string
+	/** Network resolution setting: canvas, monitor or WxH, and the resulting size (plugin 1.2.0) */
+	netResolution: string
+	netWidth: number
+	netHeight: number
 }
 
 export type NetProtocol = 'ndi' | 'omt'
+export const NET_RESOLUTION_CHOICES: DropdownChoice<string>[] = [
+	{ id: 'canvas', label: 'Same as canvas' },
+	{ id: 'monitor', label: 'Same as monitor' },
+	{ id: '3840x2160', label: '3840 × 2160' },
+	{ id: '1920x1080', label: '1920 × 1080' },
+	{ id: '1280x720', label: '1280 × 720' },
+	{ id: '1080x1920', label: '1080 × 1920 vertical' },
+	{ id: '2160x3840', label: '2160 × 3840 vertical' },
+]
+
 export const NET_CHOICES: DropdownChoice<NetProtocol>[] = [
 	{ id: 'ndi', label: 'NDI' },
 	{ id: 'omt', label: 'OMT' },
@@ -78,6 +92,7 @@ export type Feature =
 	| 'hotkeys'
 	| 'ndi'
 	| 'omt'
+	| 'netresolution'
 export const BASE_FEATURES: Feature[] = ['outputs', 'sources', 'onair', 'scale', 'alloff']
 /** Plugin version that introduced each feature beyond the base set, for log messages */
 export const FEATURE_SINCE: Partial<Record<Feature, string>> = {
@@ -87,6 +102,7 @@ export const FEATURE_SINCE: Partial<Record<Feature, string>> = {
 	hotkeys: '1.0.0',
 	ndi: '1.1.0',
 	omt: '1.1.0',
+	netresolution: '1.2.0',
 }
 
 /** Number of outputs offered in dropdowns and presets before OBS has told us the real number */
@@ -149,6 +165,9 @@ export function parseState(raw: unknown): AuxState | null {
 			ndi: item.ndi === true,
 			omt: item.omt === true,
 			streamName: str(item.streamName),
+			netResolution: str(item.netResolution) || 'canvas',
+			netWidth: Number(item.netWidth) || 0,
+			netHeight: Number(item.netHeight) || 0,
 		})
 	}
 	auxes.sort((a, b) => a.aux - b.aux)
