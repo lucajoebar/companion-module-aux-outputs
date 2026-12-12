@@ -2,7 +2,7 @@
 
 🇬🇧 [English](README.md) · 🇮🇹 Italiano
 
-Modulo di connessione per [Bitfocus Companion](https://bitfocus.com/companion) dedicato al plugin **Aux Outputs for OBS**: un'uscita video aux indipendente per ogni monitor collegato, comandabile da Stream Deck o da qualsiasi superficie Companion.
+Modulo di connessione per [Bitfocus Companion](https://bitfocus.com/companion) dedicato al plugin [**Aux Outputs for OBS**](https://github.com/lucajoebar/aux-outputs-for-obs): un'uscita video aux indipendente per ogni monitor collegato, comandabile da Stream Deck o da qualsiasi superficie Companion.
 
 Parla con OBS tramite obs-websocket (integrato in OBS Studio) usando l'API vendor `obs-aux-outputs` del plugin, e offre azioni, feedback, variabili e preset. L'elenco completo è in [companion/HELP.md](companion/HELP.md), in inglese perché è il testo che Companion mostra nel modulo.
 
